@@ -12,6 +12,7 @@ import 'package:apm/widget/number_entry_board.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'dart:async';
 
 class CekinBpjs extends StatefulWidget {
   final String selectType;
@@ -26,17 +27,36 @@ class _CekinBpjsState extends State<CekinBpjs> {
   final TextEditingController controller = TextEditingController();
   final FocusNode focusNode = FocusNode();
   bool isProcessing = false;
+  Timer? _inactivityTimer;
+  static const Duration _inactivityTimeout = Duration(minutes: 5);
 
   @override
   void initState() {
     super.initState();
+    _startInactivityTimer();
     Future.delayed(const Duration(milliseconds: 250), () {
       if (mounted) focusNode.requestFocus();
     });
   }
 
+  void _startInactivityTimer() {
+    _inactivityTimer?.cancel();
+    _inactivityTimer = Timer(_inactivityTimeout, _returnToHome);
+  }
+
+  void _resetInactivityTimer() {
+    if (!mounted) return;
+    _startInactivityTimer();
+  }
+
+  void _returnToHome() {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
   @override
   void dispose() {
+    _inactivityTimer?.cancel();
     controller.dispose();
     focusNode.dispose();
     super.dispose();
@@ -105,89 +125,92 @@ class _CekinBpjsState extends State<CekinBpjs> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: AppBackground(
-        child: SafeArea(
-          child: Column(
-            children: [
-              const AppPageHeader(
-                title: 'CEK-IN BPJS',
-                subtitle: 'Pindai kartu BPJS, NIK, atau nomor rekam medis',
-                badge: 'Layanan BPJS Kesehatan',
-                badgeIcon: Icons.health_and_safety_rounded,
-                dense: true,
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.md,
-                    AppSpacing.sm,
-                  ),
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 1000),
-                      child: BlocConsumer<AntrianApmBloc, AntrianApmState>(
-                        listenWhen: (previous, current) =>
-                            current is AntrianApmError ||
-                            current is AntrianApmValidated ||
-                            current is AntrianApmBlocked,
-                        listener: _handleState,
-                        builder: (context, state) {
-                          final loading =
-                              state is AntrianApmLoading || isProcessing;
+      body: Listener(
+        onPointerDown: (_) => _resetInactivityTimer(),
+        child: AppBackground(
+          child: SafeArea(
+            child: Column(
+              children: [
+                const AppPageHeader(
+                  title: 'CEK-IN BPJS',
+                  subtitle: 'Pindai kartu BPJS, NIK, atau nomor rekam medis',
+                  badge: 'Layanan BPJS Kesehatan',
+                  badgeIcon: Icons.health_and_safety_rounded,
+                  dense: true,
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.sm,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1000),
+                        child: BlocConsumer<AntrianApmBloc, AntrianApmState>(
+                          listenWhen: (previous, current) =>
+                              current is AntrianApmError ||
+                              current is AntrianApmValidated ||
+                              current is AntrianApmBlocked,
+                          listener: _handleState,
+                          builder: (context, state) {
+                            final loading =
+                                state is AntrianApmLoading || isProcessing;
 
-                          final hasInput = controller.text.trim().isNotEmpty;
-                          final guideMessage = loading
-                              ? 'Sedang memeriksa data Anda, mohon tunggu sebentar. Jangan menekan tombol lain.'
-                              : hasInput
-                              ? 'Nomor sudah terisi. Periksa kembali, lalu tekan tombol "CEK BPJS" untuk mencari dan memverifikasi data Anda.'
-                              : 'Layanan ini khusus pasien dengan booking BPJS (jenis BPJS). Silakan masukkan nomor Kartu BPJS, NIK, atau No. Rekam Medis Anda. Anda juga bisa memindai (scan) kartu/barcode pada alat scanner, nomor akan terisi otomatis. Setelah itu tekan "CEK BPJS".';
+                            final hasInput = controller.text.trim().isNotEmpty;
+                            final guideMessage = loading
+                                ? 'Sedang memeriksa data Anda, mohon tunggu sebentar. Jangan menekan tombol lain.'
+                                : hasInput
+                                ? 'Nomor sudah terisi. Periksa kembali, lalu tekan tombol "CEK BPJS" untuk mencari dan memverifikasi data Anda.'
+                                : 'Layanan ini khusus pasien dengan booking BPJS (jenis BPJS). Silakan masukkan nomor Kartu BPJS, NIK, atau No. Rekam Medis Anda. Anda juga bisa memindai (scan) kartu/barcode pada alat scanner, nomor akan terisi otomatis. Setelah itu tekan "CEK BPJS".';
 
-                          return Stack(
-                            children: [
-                              NumberEntryBoard(
-                                controller: controller,
-                                focusNode: focusNode,
-                                label:
-                                    'NOMOR KARTU BPJS / NIK / NO REKAM MEDIS',
-                                accent: AppColors.bpjs,
-                                maxLength: 16,
-                                onDigit: _onNumberPressed,
-                                onBackspace: _onBackspacePressed,
-                                onClear: _onClearPressed,
-                                onSubmit: _submitData,
-                                submitLabel: 'CEK BPJS',
-                                submitIcon: Icons.verified_rounded,
-                                submitCaption: 'Cek data pasien BPJS',
-                                submitGradient: AppGradients.bpjs,
-                                submitLoading: loading,
-                                submitEnabled: controller.text.isNotEmpty,
-                                belowKeypad: const _BpjsGuide(),
-                              ),
-                              Positioned(
-                                left: 8,
-                                bottom: 48,
-                                child: FloatingGuideRobot(
+                            return Stack(
+                              children: [
+                                NumberEntryBoard(
+                                  controller: controller,
+                                  focusNode: focusNode,
+                                  label:
+                                      'NOMOR KARTU BPJS / NIK / NO REKAM MEDIS',
                                   accent: AppColors.bpjs,
-                                  step: hasInput ? 2 : 1,
-                                  totalSteps: 2,
-                                  message: guideMessage,
+                                  maxLength: 16,
+                                  onDigit: _onNumberPressed,
+                                  onBackspace: _onBackspacePressed,
+                                  onClear: _onClearPressed,
+                                  onSubmit: _submitData,
+                                  submitLabel: 'CEK BPJS',
+                                  submitIcon: Icons.verified_rounded,
+                                  submitCaption: 'Cek data pasien BPJS',
+                                  submitGradient: AppGradients.bpjs,
+                                  submitLoading: loading,
+                                  submitEnabled: controller.text.isNotEmpty,
+                                  belowKeypad: const _BpjsGuide(),
                                 ),
-                              ),
-                            ],
-                          );
-                        },
+                                Positioned(
+                                  left: 8,
+                                  bottom: 48,
+                                  child: FloatingGuideRobot(
+                                    accent: AppColors.bpjs,
+                                    step: hasInput ? 2 : 1,
+                                    totalSteps: 2,
+                                    message: guideMessage,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-              const AppPageFooter(
-                message: 'RSU Sakina Idaman - Pelayanan BPJS',
-                showClock: false,
-              ),
-            ],
+                const AppPageFooter(
+                  message: 'RSU Sakina Idaman - Pelayanan BPJS',
+                  showClock: false,
+                ),
+              ],
+            ),
           ),
         ),
       ),
