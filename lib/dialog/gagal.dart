@@ -56,7 +56,7 @@ Future<void> showFailureDialog(
                             gradient: LinearGradient(
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
-                              colors: [AppColors.danger, AppColors.primaryDark],
+                              colors: [AppColors.danger],
                             ),
                             boxShadow: AppShadow.glow(AppColors.danger),
                           ),
