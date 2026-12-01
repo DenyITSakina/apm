@@ -16,7 +16,7 @@ const String fristaExePath = r"C:\frista\Frista.exe";
 
 const Duration _sidikJariLaunchTimeout = Duration(seconds: 5);
 const Duration _sidikJariExitTimeout = Duration(seconds: 180);
-const int _maxSidikJariAttempts = 3;
+const int _maxSidikJariAttempts = 1;
 
 const int _maxLogBytes = 2 * 1024 * 1024;
 
@@ -209,13 +209,7 @@ const String _namaScriptOtomatis = 'sidik_jari_otomatis.ps1';
 const String _namaScriptStatus = 'sidik_jari_status.ps1';
 
 const List<String> _teksSuksesSidikJari = [
-  'sidik jari peserta sudah terdaftar',
-  'data berhasil disimpan',
-  'sidik jari berhasil disimpan',
-  'berhasil disimpan',
-  'verifikasi berhasil',
-  'selesai',
-  'berhasil',
+  'Sidik Jari Peserta Sudah Terdaftar',
 ];
 
 const List<String> _kunciGagal = [
