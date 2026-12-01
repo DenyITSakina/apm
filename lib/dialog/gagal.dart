@@ -107,7 +107,7 @@ Future<void> showFailureDialog(
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'Silahkan ke FO untuk lebih lanjut',
+                                  'Silahkan ke loket petugas pendaftaran',
                                   style: TextStyle(
                                     fontFamily: AppText.family,
                                     fontSize: 13,
