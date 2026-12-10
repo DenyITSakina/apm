@@ -119,12 +119,12 @@ Future<void> closeSidikJariExe() async {
   }
 
   try {
-    Process.start(
-      'taskkill',
-      ['/IM', 'After.exe', '/F', '/T'],
-      runInShell: false,
-      mode: ProcessStartMode.normal,
-    );
+    await Process.run('taskkill', [
+      '/IM',
+      'After.exe',
+      '/F',
+      '/T',
+    ], runInShell: false);
   } catch (_) {}
 }
 
@@ -136,9 +136,10 @@ void _closeSidikJariOnFailFast() {
   tutupSidikJariCepat();
 }
 
-void _closeSudahTerdaftar() {
+Future<void> _closeSudahTerdaftar() async {
   if (kIsWeb) return;
-  tutupSidikJariCepat();
+  await closeSidikJariExe();
+  _logSidikJari("Aplikasi sidik jari (After.exe) ditutup setelah sukses");
 }
 
 String _escapePowerShell(String value) => value.replaceAll("'", "''");
@@ -212,6 +213,10 @@ const String _namaScriptOcr = 'sidik_jari_ocr.ps1';
 const List<String> _teksSuksesSidikJari = [
   'Sidik Jari Peserta Sudah Terdaftar',
 ];
+
+final Set<String> _teksSuksesSidikJariLower = _teksSuksesSidikJari
+    .map((k) => k.toLowerCase())
+    .toSet();
 
 const String _isiScriptOcr = r'''
 $ErrorActionPreference = 'Stop'
@@ -360,9 +365,14 @@ bool _adalahDialogInfo(String teks) {
   return _kunciDialogInfo.any(t.contains);
 }
 
+bool _mengandungTeksSukses(String teks) {
+  final t = _rapikanTeks(teks);
+  return _teksSuksesSidikJariLower.any(t.contains);
+}
+
 SidikJariStatus? _klasifikasiDialog(String teks) {
   final t = _rapikanTeks(teks);
-  if (_teksSuksesSidikJari.any(t.contains)) {
+  if (_mengandungTeksSukses(t)) {
     return SidikJariStatus.selesai;
   }
   if (_kunciPeringatan.any(t.contains)) {
@@ -386,7 +396,7 @@ String _ringkasTeks(String teks) {
   final mencurigakan = bagian.where((e) {
     final t = _rapikanTeks(e);
     return _mengandungKunciGagal(t) ||
-        _teksSuksesSidikJari.any(t.contains) ||
+        _mengandungTeksSukses(t) ||
         _kunciPeringatan.any(t.contains);
   }).toList();
   if (mencurigakan.isEmpty) {
@@ -405,15 +415,7 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
   var sudahBacaTeks = false;
   var sudahAbaikanDialogInfo = false;
 
-  bool validasiSukses(String teks) {
-    final t = _rapikanTeks(teks);
-    for (final sukses in _teksSuksesSidikJari) {
-      if (t.contains(_rapikanTeks(sukses))) {
-        return true;
-      }
-    }
-    return false;
-  }
+  bool validasiSukses(String teks) => _mengandungTeksSukses(teks);
 
   while (true) {
     final statusUi = await bacaStatusSidikJari();
@@ -445,13 +447,19 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
       if (validasiSukses(statusUi.dialog)) {
         lastTeksSidikJari = _ringkasTeks(statusUi.dialog);
         _logSidikJari("Sukses terdeteksi (dialog): $lastTeksSidikJari");
-        _closeSudahTerdaftar();
+        await _closeSudahTerdaftar();
         return SidikJariStatus.selesai;
       }
       if (validasiSukses(statusUi.windowUtama)) {
         lastTeksSidikJari = _ringkasTeks(statusUi.windowUtama);
         _logSidikJari("Sukses terdeteksi (window utama): $lastTeksSidikJari");
-        _closeSudahTerdaftar();
+        await _closeSudahTerdaftar();
+        return SidikJariStatus.selesai;
+      }
+      if (validasiSukses(teksGabungan)) {
+        lastTeksSidikJari = _ringkasTeks(teksGabungan);
+        _logSidikJari("Sukses terdeteksi (gabungan): $lastTeksSidikJari");
+        await _closeSudahTerdaftar();
         return SidikJariStatus.selesai;
       }
     }
@@ -470,7 +478,7 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
         if (statusDialog == SidikJariStatus.popupError) {
           _closeSidikJariOnFailFast();
         } else if (statusDialog == SidikJariStatus.selesai) {
-          tutupSidikJariCepat();
+          await _closeSudahTerdaftar();
         }
         _logSidikJari("Dialog hasil terdeteksi: $lastTeksSidikJari");
         return statusDialog;
@@ -968,7 +976,9 @@ Future<StatusSidikJari> bacaStatusSidikJari() async {
     final teksUiBersih = _rapikanTeks(teksUi);
 
     if (teksUiBersih.length < 10) {
-      _logSidikJari("UI Automation teks minim (${teksUiBersih.length} char), mencoba OCR...");
+      _logSidikJari(
+        "UI Automation teks minim (${teksUiBersih.length} char), mencoba OCR...",
+      );
       final ocrText = await _jalankanOcr();
       if (ocrText.isNotEmpty) {
         _logSidikJari("OCR berhasil: ${_ringkasTeks(ocrText)}");
@@ -1450,7 +1460,7 @@ Future<bool> openExe(
       switch (status) {
         case SidikJariStatus.selesai:
           _logSidikJari("Sidik jari terverifikasi dari UI aplikasi");
-          tutupSidikJariCepat();
+          await _closeSudahTerdaftar();
           return true;
         case SidikJariStatus.popupError:
           lastSidikJariReason =

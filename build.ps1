@@ -58,10 +58,22 @@ $major    = [int]$parts[0]
 $minor    = [int]$parts[1]
 $patch    = [int]$parts[2]
 
-# --- 2. Naikkan patch + build number ---
+# --- 2. Naikkan patch dengan carry ke minor/major ---
 $newPatch  = $patch + 1
+$newMinor  = $minor
+$newMajor  = $major
+
+if ($newPatch -gt 9) {
+    $newPatch = 0
+    $newMinor = $minor + 1
+    if ($newMinor -gt 9) {
+        $newMinor = 0
+        $newMajor = $major + 1
+    }
+}
+
 $newBuild  = $curBuild + 1
-$newName   = "$major.$minor.$newPatch"
+$newName   = "$newMajor.$newMinor.$newPatch"
 $newVersion = "$newName+$newBuild"
 
 Write-Host "Versi  : $curName+$curBuild  ->  $newVersion" -ForegroundColor Cyan
