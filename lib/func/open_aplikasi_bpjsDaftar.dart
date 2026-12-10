@@ -414,11 +414,13 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
   final stopwatch = Stopwatch()..start();
   var sudahBacaTeks = false;
   var sudahAbaikanDialogInfo = false;
+  var nomorPolling = 0;
 
   bool validasiSukses(String teks) => _mengandungTeksSukses(teks);
 
   while (true) {
-    final statusUi = await bacaStatusSidikJari();
+    final statusUi = await bacaStatusSidikJari(cobaOcr: nomorPolling % 5 == 0);
+    nomorPolling++;
 
     if (!statusUi.aplikasiTerbuka) {
       _logSidikJari(
@@ -942,7 +944,7 @@ class StatusSidikJari {
   });
 }
 
-Future<StatusSidikJari> bacaStatusSidikJari() async {
+Future<StatusSidikJari> bacaStatusSidikJari({bool cobaOcr = true}) async {
   try {
     final output = await _jalankanScriptPs(
       nama: _namaScriptStatus,
@@ -975,7 +977,7 @@ Future<StatusSidikJari> bacaStatusSidikJari() async {
     final teksUi = '$dialog $windowUtama $peringatan'.trim();
     final teksUiBersih = _rapikanTeks(teksUi);
 
-    if (teksUiBersih.length < 10) {
+    if (cobaOcr && teksUiBersih.length < 10) {
       _logSidikJari(
         "UI Automation teks minim (${teksUiBersih.length} char), mencoba OCR...",
       );
@@ -1460,7 +1462,6 @@ Future<bool> openExe(
       switch (status) {
         case SidikJariStatus.selesai:
           _logSidikJari("Sidik jari terverifikasi dari UI aplikasi");
-          await _closeSudahTerdaftar();
           return true;
         case SidikJariStatus.popupError:
           lastSidikJariReason =
