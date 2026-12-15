@@ -357,15 +357,15 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
         old_pause = pyautogui.PAUSE
         pyautogui.PAUSE = 0
         try:
-            pyautogui.click(571, 518)
+            pyautogui.click(587, 507)
             pyautogui.hotkey("ctrl", "a")
             pyautogui.write(username, interval=0)
 
-            pyautogui.click(592, 586)
+            pyautogui.click(583, 576)
             pyautogui.hotkey("ctrl", "a")
             pyautogui.write(password, interval=0)
 
-            pyautogui.click(635, 661)
+            pyautogui.click(642, 659)
             print(">>> Auto login Frista dikirim (koordinat)")
 
             if nomor:
@@ -376,7 +376,7 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                     user32.BringWindowToTop(hwnd)
                     user32.SetForegroundWindow(hwnd)
                 time.sleep(0.1)
-                pyautogui.click(818, 390)
+                pyautogui.click(804, 394)
                 pyautogui.hotkey("ctrl", "a")
                 pyautogui.write(str(nomor), interval=0)
                 pyautogui.press("enter")
@@ -384,8 +384,8 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
 
                 wait_total = 10
                 batal_coords = [
-                    (957, 622), (861, 605), (1062, 638), (938, 609),
-                    (979, 645), (1069, 643), (1035, 606), (998, 619),
+                    (959, 626), (1060, 641), (1060, 608), (862, 612),
+                    (833, 638), (958, 649), (901, 633), (959, 594), (1042, 616),
                 ]
                 # Countdown tampil di layar Windows via PowerShell (tanpa tkinter Python).
                 ps_countdown = (
@@ -416,8 +416,8 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                 if hwnd:
                     user32.BringWindowToTop(hwnd)
                     user32.SetForegroundWindow(hwnd)
-                pyautogui.click(950, 521)
-                print(">>> Ambil foto dikirim (koordinat 950,521)")
+                pyautogui.click(944, 524)
+                print(">>> Ambil foto dikirim (koordinat 944,524)")
 
                 print(">>> Monitoring: nomor tetap terisi, deteksi hasil Frista...")
                 monitor_deadline = time.time() + 130  # detik
@@ -458,9 +458,12 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                                 texts = texts + " " + get_frista_texts_ocr()
                             if _is_frista_terdaftar(texts):
                                 print(">>> Hasil Frista: Peserta telah terdaftar hari ini / sudah terdaftar (berhasil)")
-                                pyautogui.click(792, 589)
-                                time.sleep(0.05)
-                                pyautogui.click(1218, 259)
+                                kill_process(FRISTA_PROCESS_NAME)
+                                print(">>> Frista ditutup otomatis (tanpa klik)")
+
+                                # pyautogui.click(707, 562)
+                                # time.sleep(0.05)
+                                # pyautogui.click(1219, 265)
                                 success = True
                                 break
                             if _is_frista_gagal(texts):
@@ -475,9 +478,12 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                             texts = get_frista_texts()
                             if _is_frista_terdaftar(texts):
                                 print(">>> Hasil Frista: Peserta telah terdaftar hari ini / sudah terdaftar (berhasil)")
-                                pyautogui.click(792, 589)
-                                time.sleep(0.05)
-                                pyautogui.click(1218, 259)
+                                kill_process(FRISTA_PROCESS_NAME)
+                                print(">>> Frista ditutup otomatis (tanpa klik)")
+
+                                # pyautogui.click(707, 562)
+                                # time.sleep(0.05)
+                                # pyautogui.click(1219, 265)
                                 success = True
                                 break
                             if _is_frista_gagal(texts):
@@ -543,16 +549,11 @@ def main():
         if attempt < MAX_AFTER_ATTEMPTS:
             time.sleep(0.3)
 
-    # Frista dinonaktifkan sementara — hanya gunakan sidik jari.
-    # Kode Frista tetap disimpan (tidak dihapus) di bawah ini.
-    # print("[!] Sidik jari gagal, membuka Frista")
-    # if start_frista_and_login(username, password):
-    #     return 2
-    #
-    # print("[!] Gagal membuka Frista setelah sidik jari gagal 1x")
-    # return 1
+    print("Sidik jari gagal, membuka Frista")
+    if start_frista_and_login(username, password):
+        return 2
 
-    print("[!] Sidik jari gagal (Frista dinonaktifkan)")
+    print("Gagal membuka Frista setelah sidik jari gagal")
     return 1
 
 
@@ -581,35 +582,34 @@ if __name__ == "__main__":
 
     # Frista dinonaktifkan sementara — hanya gunakan sidik jari.
     # Kode Frista tetap disimpan (tidak dihapus) di bawah ini.
-    # if any(a in ("--frista", "--frista-only", "frista") for a in args):
-    #     if cli_user and cli_pass:
-    #         username, password = cli_user, cli_pass
-    #     else:
-    #         try:
-    #             username, password = get_account_from_db()
-    #         except Exception as exc:
-    #             print(f"[!] Gagal ambil akun: {exc}")
-    #             sys.exit(1)
-    #     print(f"User: {username}, Password: {'*' * len(password)}")
-    #     ok = start_frista_and_login(username, password, nomor=cli_nomor, result_file=cli_result)
-    #     sys.exit(2 if ok else 1)
+    if any(a in ("--frista", "--frista-only", "frista") for a in args):
+        if cli_user and cli_pass:
+            username, password = cli_user, cli_pass
+        else:
+            try:
+                username, password = get_account_from_db()
+            except Exception as exc:
+                print(f"[!] Gagal ambil akun: {exc}")
+                sys.exit(1)
+        print(f"User: {username}, Password: {'*' * len(password)}")
+        ok = start_frista_and_login(username, password, nomor=cli_nomor, result_file=cli_result)
+        sys.exit(2 if ok else 1)
 
     if any(a in ("--frista", "--frista-only", "frista") for a in args):
-        print("[!] Frista dinonaktifkan, hanya sidik jari yang digunakan")
-        sys.exit(1)
+        # print("[!] Frista dinonaktifkan, hanya sidik jari yang digunakan")
+        # sys.exit(1)
         
-
-        # if cli_user and cli_pass:
-        #     username, password = cli_user, cli_pass
-        # else:
-        #     try:
-        #         username, password = get_account_from_db()
-        #     except Exception as exc:
-        #         print(f"[!] Gagal ambil akun: {exc}")
-        #         sys.exit(1)
-        # print(f"User: {username}, Password: {'*' * len(password)}")
-        # ok = start_frista_and_login(username, password, nomor=cli_nomor, result_file=cli_result)
-        # sys.exit(2 if ok else 1)
+        if cli_user and cli_pass:
+            username, password = cli_user, cli_pass
+        else:
+            try:
+                username, password = get_account_from_db()
+            except Exception as exc:
+                print(f"[!] Gagal ambil akun: {exc}")
+                sys.exit(1)
+        print(f"User: {username}, Password: {'*' * len(password)}")
+        ok = start_frista_and_login(username, password, nomor=cli_nomor, result_file=cli_result)
+        sys.exit(2 if ok else 1)
 
     try:
         sys.exit(main())

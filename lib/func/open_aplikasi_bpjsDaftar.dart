@@ -1487,7 +1487,6 @@ Future<bool> openExe(
 
     // Frista dinonaktifkan sementara — hanya gunakan sidik jari.
     // Kode Frista tetap disimpan (tidak dihapus) di bawah ini.
-    /*
     _logSidikJari(
       "Sidik jari gagal $_maxSidikJariAttempts kali, mencoba membuka Frista",
     );
@@ -1514,11 +1513,11 @@ Future<bool> openExe(
     } else {
       gagal(lastSidikJariReason, "Sidik jari gagal diproses.");
     }
-    */
-    _logSidikJari(
-      "Sidik jari gagal $_maxSidikJariAttempts kali (Frista dinonaktifkan)",
-    );
-    gagal(lastSidikJariReason, "Sidik jari gagal diproses.");
+
+    // _logSidikJari(
+    //   "Sidik jari gagal $_maxSidikJariAttempts kali (Frista dinonaktifkan)",
+    // );
+    // gagal(lastSidikJariReason, "Sidik jari gagal diproses.");
     return false;
   } catch (e) {
     lastSidikJariReason = 'error tidak terduga: $e';
