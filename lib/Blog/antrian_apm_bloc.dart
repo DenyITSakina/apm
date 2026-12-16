@@ -1399,6 +1399,10 @@ class AntrianApmBloc extends Bloc<AntrianApmEvent, AntrianApmState> {
                               m.tanggalLahir ?? '-',
                             ),
                             _buildCardInfoRow(
+                              'No Telp',
+                              m.noTelepon.isNotEmpty ? m.noTelepon : '-',
+                            ),
+                            _buildCardInfoRow(
                               'Tgl Admisi',
                               '${m.tanggalBooking} ${m.jamBooking}' ?? '-',
                             ),
@@ -1406,10 +1410,6 @@ class AntrianApmBloc extends Bloc<AntrianApmEvent, AntrianApmState> {
                             _buildCardInfoRow(
                               'Dokter',
                               m.namadokter.isNotEmpty ? m.namadokter : '-',
-                            ),
-                            _buildCardInfoRow(
-                              'No Telepon',
-                              m.noTelepon.isNotEmpty ? m.noTelepon : '-',
                             ),
                             _buildCardInfoRow(
                               'APM',
