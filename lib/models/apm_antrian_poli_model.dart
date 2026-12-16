@@ -14,6 +14,7 @@ class ApmAntrianPoliModel {
   int idLayanan;
   String idRegistrasi;
   String noRm;
+  String noTelepon;
 
   /// Hasil pembuatan SEP pada blok `data.sep` (hanya alur BPJS).
   final bool sepSuccess;
@@ -45,6 +46,7 @@ class ApmAntrianPoliModel {
     required this.idLayanan,
     required this.idRegistrasi,
     this.noRm = '',
+    this.noTelepon = '',
     this.sepSuccess = false,
     this.sepCode = 0,
     this.sepMessage = '',
@@ -94,6 +96,11 @@ class ApmAntrianPoliModel {
       jamBooking: data['jam_booking']?.toString() ?? '',
       idRegistrasi: rootData['id_registrasi']?.toString() ?? '',
       noRm: rootData['no_rm']?.toString() ?? '',
+      noTelepon:
+          data['no_telepon']?.toString() ??
+          data['nomor_telepon']?.toString() ??
+          data['no_telp']?.toString() ??
+          '',
       sepSuccess: _toBool(sep['success']),
       sepCode: int.tryParse(sep['code']?.toString() ?? '0') ?? 0,
       sepMessage: sep['message']?.toString() ?? '',

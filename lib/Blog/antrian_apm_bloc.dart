@@ -587,9 +587,11 @@ class AntrianApmBloc extends Bloc<AntrianApmEvent, AntrianApmState> {
   ) async {
     final isBpjs =
         event.jenisAntrian.toLowerCase() == 'bpjs' || event.jenisAntrian == '2';
-    emit(AntrianApmLoading(
-      message: isBpjs ? 'Proses pembuatan SEP sedang berlangsung...' : '',
-    ));
+    emit(
+      AntrianApmLoading(
+        message: isBpjs ? 'Proses pembuatan SEP sedang berlangsung...' : '',
+      ),
+    );
 
     try {
       final no = event.noPeserta ?? event.noRm ?? event.noKtp ?? '';
@@ -1404,6 +1406,10 @@ class AntrianApmBloc extends Bloc<AntrianApmEvent, AntrianApmState> {
                             _buildCardInfoRow(
                               'Dokter',
                               m.namadokter.isNotEmpty ? m.namadokter : '-',
+                            ),
+                            _buildCardInfoRow(
+                              'No Telepon',
+                              m.noTelepon.isNotEmpty ? m.noTelepon : '-',
                             ),
                             _buildCardInfoRow(
                               'APM',
