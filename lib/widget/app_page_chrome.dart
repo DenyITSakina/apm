@@ -1009,17 +1009,40 @@ class _DiagonalStripePainter extends CustomPainter {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          AppColors.primary.withValues(alpha: 0.10),
-          Colors.white,
-          AppColors.primarySoft.withValues(alpha: 0.35),
-          AppColors.accent.withValues(alpha: 0.08),
+          const ui.Color.fromARGB(255, 106, 190, 221),
+          const Color(0xFFD8EFF4),
+          const ui.Color.fromARGB(255, 15, 109, 81),
+          const Color(0xFFC7DDF2),
         ],
-        stops: const [0.0, 0.42, 0.78, 1.0],
+        stops: const [0.0, 0.36, 0.72, 1.0],
       ).createShader(rect);
 
     canvas.drawRect(rect, background);
 
-    // 2. Diagonal stripes
+    // 2. Aurora-like color blooms
+    final blueBloom = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.95, -0.85),
+        radius: 1.15,
+        colors: [
+          const Color(0xFF55B9E8).withValues(alpha: 0.22),
+          const Color(0xFF55B9E8).withValues(alpha: 0.0),
+        ],
+      ).createShader(rect);
+    canvas.drawRect(rect, blueBloom);
+
+    final tealBloom = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(0.95, 0.65),
+        radius: 1.0,
+        colors: [
+          const Color(0xFF42CBA2).withValues(alpha: 0.18),
+          const Color(0xFF42CBA2).withValues(alpha: 0.0),
+        ],
+      ).createShader(rect);
+    canvas.drawRect(rect, tealBloom);
+
+    // 3. Diagonal stripes
     const spacing = 145.0;
     const bandWidth = 65.0;
 
@@ -1061,13 +1084,13 @@ class _DiagonalStripePainter extends CustomPainter {
       canvas.drawPath(path, stripePaint);
     }
 
-    // 3. Soft glow
+    // 4. Soft glow
     final glow = Paint()
       ..shader = RadialGradient(
         center: const Alignment(-0.65, -0.75),
         radius: 1.15,
         colors: [
-          Colors.white.withValues(alpha: 0.85),
+          Colors.white.withValues(alpha: 0.32),
           AppColors.primary.withValues(alpha: 0.035),
           Colors.transparent,
         ],
@@ -1076,7 +1099,7 @@ class _DiagonalStripePainter extends CustomPainter {
 
     canvas.drawRect(rect, glow);
 
-    // 4. Watermark SAKINA
+    // 5. Watermark SAKINA
     final fontSize = (size.width * 0.17).clamp(36.0, 150.0);
 
     final textPainter = TextPainter(
@@ -1106,7 +1129,7 @@ class _DiagonalStripePainter extends CustomPainter {
 
     canvas.restore();
 
-    // 5. Brand text kecil
+    // 6. Brand text kecil
     final brandPainter = TextPainter(
       text: TextSpan(
         text: 'RSU SAKINA IDAMAN',
@@ -1129,7 +1152,7 @@ class _DiagonalStripePainter extends CustomPainter {
       ),
     );
 
-    // 6. Decorative glow bottom
+    // 7. Decorative glow bottom
     final bottomGlow = Paint()
       ..shader = RadialGradient(
         center: const Alignment(0.85, 0.95),
