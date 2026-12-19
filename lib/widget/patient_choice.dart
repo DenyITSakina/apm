@@ -318,7 +318,7 @@ class PatientChoiceActions extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppCard(
-padding: EdgeInsets.all(dense ? AppSpacing.sm : AppSpacing.md),
+          padding: EdgeInsets.all(dense ? AppSpacing.sm : AppSpacing.md),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,7 +410,7 @@ padding: EdgeInsets.all(dense ? AppSpacing.sm : AppSpacing.md),
                   ],
                 ),
               ),
-SizedBox(height: dense ? AppSpacing.sm : 12),
+              SizedBox(height: dense ? AppSpacing.sm : 12),
               AppGradientButton(
                 label: keLoket ? loketTitle : poliTitle,
                 icon: keLoket
@@ -473,7 +473,7 @@ SizedBox(height: dense ? AppSpacing.sm : 12),
             points: [
               if (keLoket || !poliEnabled) ...[
                 'Peserta BPJS wajib berstatus aktif dan memiliki rujukan.',
-                'Silakan hubungi petugas loket atau petugas BPJS.',
+                'Silakan hubungi petugas loket atau CS.',
               ] else ...[
                 'Simpan nomor antrean atau kode booking Anda.',
                 'Tunjukkan ke petugas bila diminta.',

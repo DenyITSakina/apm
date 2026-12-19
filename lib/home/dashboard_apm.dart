@@ -301,11 +301,11 @@ class _DashboardApmState extends State<DashboardApm>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppSectionLabel(
+            const _InfoCardHeader(
               text: 'Cara Penggunaan',
               icon: Icons.help_outline_rounded,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             const _StepRow(
               number: '1',
               title: 'Pilih layanan',
@@ -336,11 +336,11 @@ class _DashboardApmState extends State<DashboardApm>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const AppSectionLabel(
+            const _InfoCardHeader(
               text: 'Jam Operasional',
               icon: Icons.schedule_rounded,
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 12),
             const _StepRow(
               number: '24',
               title: 'Layanan 24 Jam',
@@ -349,12 +349,14 @@ class _DashboardApmState extends State<DashboardApm>
             const _StepRow(
               number: 'i',
               title: 'Informasi & Bantuan',
-              description: 'Info lain: hubungi petugas front office.',
+              description: 'Info lain: hubungi petugas CS.',
+              icon: Icons.support_agent_rounded,
             ),
             const _StepRow(
-              number: 'â€¢',
+              number: '',
               title: 'Persiapan Kunjungan',
               description: 'Booking dahulu dan simpan kode antrean.',
+              icon: Icons.event_available_rounded,
               isLast: true,
             ),
           ],
@@ -1027,17 +1029,68 @@ class _LogoBadge extends StatelessWidget {
   }
 }
 
+class _InfoCardHeader extends StatelessWidget {
+  const _InfoCardHeader({required this.text, required this.icon});
+
+  final String text;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: AppColors.primarySoft,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 18, color: AppColors.primaryDark),
+        ),
+        const SizedBox(width: 10),
+        Text(
+          text,
+          style: const TextStyle(
+            fontFamily: AppText.family,
+            fontSize: 16,
+            fontWeight: FontWeight.w800,
+            color: AppColors.textPrimary,
+            letterSpacing: 0.1,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Container(
+            height: 1,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [
+                  AppColors.border,
+                  AppColors.primary.withValues(alpha: 0.30),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _StepRow extends StatelessWidget {
   const _StepRow({
     required this.number,
     required this.title,
     required this.description,
+    this.icon,
     this.isLast = false,
   });
 
   final String number;
   final String title;
   final String description;
+  final IconData? icon;
   final bool isLast;
 
   @override
@@ -1049,37 +1102,42 @@ class _StepRow extends StatelessWidget {
           Column(
             children: [
               Container(
-                width: 26,
-                height: 26,
+                width: 30,
+                height: 30,
                 alignment: Alignment.center,
-                decoration: const BoxDecoration(
-                  gradient: AppGradients.brand,
+                decoration: BoxDecoration(
+                  color: AppColors.primarySoft,
                   shape: BoxShape.circle,
-                ),
-                child: Text(
-                  number,
-                  style: const TextStyle(
-                    fontFamily: AppText.family,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.14),
                   ),
                 ),
+                child: icon != null
+                    ? Icon(icon, size: 16, color: AppColors.primaryDark)
+                    : Text(
+                        number,
+                        style: TextStyle(
+                          fontFamily: AppText.family,
+                          fontSize: number.length > 1 ? 10 : 12,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primaryDark,
+                        ),
+                      ),
               ),
               if (!isLast)
                 Expanded(
                   child: Container(
-                    width: 2,
-                    margin: const EdgeInsets.symmetric(vertical: 2),
-                    color: AppColors.border,
+                    width: 1.5,
+                    margin: const EdgeInsets.symmetric(vertical: 3),
+                    color: AppColors.primary.withValues(alpha: 0.18),
                   ),
                 ),
             ],
           ),
-          const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: 12),
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(bottom: isLast ? 0 : 6),
+              padding: EdgeInsets.only(top: 1, bottom: isLast ? 0 : 9),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1087,20 +1145,20 @@ class _StepRow extends StatelessWidget {
                     title,
                     style: const TextStyle(
                       fontFamily: AppText.family,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF173B40),
                       height: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     description,
                     style: const TextStyle(
                       fontFamily: AppText.family,
-                      fontSize: 13.5,
-                      height: 1.4,
-                      color: AppColors.textSecondary,
+                      fontSize: 14,
+                      height: 1.35,
+                      color: Color(0xFF526F75),
                     ),
                   ),
                 ],
