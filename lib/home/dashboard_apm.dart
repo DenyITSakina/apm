@@ -235,7 +235,7 @@ class _DashboardApmState extends State<DashboardApm>
       _ServiceConfig(
         title: 'Cek-in Umum',
         subtitle: 'Pasien umum / non-BPJS',
-        image: 'assets/images/umum.png',
+        image: 'assets/images/umum1.png',
         icon: Icons.people_alt_rounded,
         gradient: AppGradients.umum,
         color: AppColors.umum,
