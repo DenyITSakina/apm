@@ -1,8 +1,357 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:apm/theme/app_tokens.dart';
 import 'package:apm/theme/app_typography.dart';
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+/// Header premium APM RSU Sakina Idaman.
+class ApMHeaderWidget extends StatefulWidget {
+  const ApMHeaderWidget({
+    super.key,
+    this.title = 'RSU SAKINA IDAMAN',
+    this.subtitle,
+    this.badge = 'ANJUNGAN PENDAFTARAN MANDIRI',
+    this.onBack,
+    this.trailing,
+    this.showDateTime = true,
+    this.isOnline = true,
+  });
+
+  final String title;
+  final String? subtitle;
+  final String? badge;
+  final VoidCallback? onBack;
+  final Widget? trailing;
+  final bool showDateTime;
+  final bool isOnline;
+
+  @override
+  State<ApMHeaderWidget> createState() => _ApMHeaderWidgetState();
+}
+
+class _ApMHeaderWidgetState extends State<ApMHeaderWidget> {
+  late Timer _timer;
+  DateTime _now = DateTime.now();
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _now = DateTime.now());
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final compact = width < 700;
+        final veryNarrow = width < 390;
+        final headerHeight = veryNarrow ? 132.0 : (compact ? 150.0 : 176.0);
+        final logoSize = veryNarrow ? 66.0 : (compact ? 84.0 : 124.0);
+        final backSize = veryNarrow ? 36.0 : 44.0;
+
+        return Container(
+          width: double.infinity,
+          height: headerHeight,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [
+                Color(0xFF075B63),
+                Color(0xFF087B7E),
+                Color(0xFF079A91),
+                Color(0xFF34D399),
+              ],
+              stops: [0.0, 0.38, 0.78, 1.0],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.22),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF075B63).withValues(alpha: 0.28),
+                blurRadius: 28,
+                offset: const Offset(0, 10),
+              ),
+              BoxShadow(
+                color: Colors.white.withValues(alpha: 0.10),
+                blurRadius: 8,
+                offset: const Offset(0, -2),
+              ),
+            ],
+          ),
+          child: Stack(
+            children: [
+              const Positioned.fill(child: _HeaderMedicalPattern()),
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: compact ? 78 : 130,
+                child: CustomPaint(painter: _HeaderMonogramPainter()),
+              ),
+              Positioned(
+                right: compact ? 70 : 118,
+                bottom: -24,
+                child: Transform.rotate(
+                  angle: -0.5,
+                  child: Container(
+                    width: compact ? 54 : 82,
+                    height: compact ? 190 : 230,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(99),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.14),
+                          Colors.white.withValues(alpha: 0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: compact ? -62 : -48,
+                top: -72,
+                child: Container(
+                  width: compact ? 190 : 270,
+                  height: compact ? 190 : 270,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white.withValues(alpha: 0.055),
+                  ),
+                ),
+              ),
+              if (widget.onBack != null)
+                Positioned(
+                  left: veryNarrow ? 8 : 16,
+                  top: 10,
+                  child: SizedBox(
+                    width: backSize,
+                    height: backSize,
+                    child: _HeaderBackButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: 'Kembali',
+                      onTap: widget.onBack,
+                      compact: veryNarrow,
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  veryNarrow ? 8 : 16,
+                  10,
+                  veryNarrow ? 8 : 14,
+                  10,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: logoSize * 1.38),
+                    Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          left: veryNarrow ? 2 : (compact ? 8 : 16),
+                          right: veryNarrow ? 2 : (compact ? 8 : 16),
+                        ),
+                        child: Container(
+                          constraints: const BoxConstraints(maxWidth: 720),
+                          padding: EdgeInsets.symmetric(
+                            horizontal: compact ? 8 : 18,
+                            vertical: compact ? 7 : 10,
+                          ),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              left: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.32),
+                                width: 1,
+                              ),
+                            ),
+                          ),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              Text(
+                                widget.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: GoogleFonts.inter(
+                                  fontSize: veryNarrow
+                                      ? 16
+                                      : (compact ? 21 : 32),
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: compact ? 0.2 : 0.9,
+                                  height: 1.0,
+                                  color: Colors.white,
+                                  shadows: const [
+                                    Shadow(
+                                      color: Color(0x33006468),
+                                      blurRadius: 10,
+                                      offset: Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              if (widget.subtitle != null) ...[
+                                SizedBox(height: compact ? 4 : 7),
+                                Text(
+                                  widget.subtitle!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: GoogleFonts.inter(
+                                    fontSize: veryNarrow
+                                        ? 8.5
+                                        : (compact ? 10.5 : 14),
+                                    fontWeight: FontWeight.w600,
+                                    fontStyle: FontStyle.italic,
+                                    color: Colors.white.withValues(alpha: 0.92),
+                                  ),
+                                ),
+                              ],
+                              if (widget.showDateTime) ...[
+                                SizedBox(height: compact ? 7 : 11),
+                                _HeaderDateTime(
+                                  now: _now,
+                                  compact: compact,
+                                  veryCompact: veryNarrow,
+                                ),
+                              ],
+                              if (widget.badge != null) ...[
+                                SizedBox(height: compact ? 7 : 10),
+                                Container(
+                                  constraints: BoxConstraints(
+                                    maxWidth: compact ? 270 : 430,
+                                  ),
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: compact ? 9 : 16,
+                                    vertical: compact ? 5 : 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      colors: [
+                                        Colors.white.withValues(alpha: 0.26),
+                                        const Color(
+                                          0xFF34D399,
+                                        ).withValues(alpha: 0.14),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.48,
+                                      ),
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.06,
+                                        ),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Text(
+                                    widget.badge!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.center,
+                                    style: GoogleFonts.inter(
+                                      fontSize: veryNarrow
+                                          ? 7.5
+                                          : (compact ? 9.5 : 12),
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.6,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(
+                      width: logoSize * 1.38,
+                      child: Center(
+                        child: Stack(
+                          alignment: Alignment.center,
+                          clipBehavior: Clip.none,
+                          children: [
+                            widget.trailing ??
+                                _HeaderIdentityLogo(
+                                  size: logoSize,
+                                  compact: compact,
+                                ),
+                            Positioned(
+                              right: compact ? -3 : 2,
+                              bottom: compact ? 13 : 18,
+                              child: Container(
+                                width: compact ? 8 : 10,
+                                height: compact ? 8 : 10,
+                                decoration: BoxDecoration(
+                                  color: widget.isOnline
+                                      ? const Color(0xFF34D399)
+                                      : const Color(0xFFF59E0B),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 2,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(
+                                        0xFF34D399,
+                                      ).withValues(alpha: 0.55),
+                                      blurRadius: 8,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: SizedBox(height: 24, child: _HeaderWave()),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
 
 /// Header halaman dengan gradien brand, tombol kembali, dan logo.
 ///
@@ -38,144 +387,156 @@ class AppPageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isCompact = MediaQuery.sizeOf(context).width < 600 && height == null;
-
-    return Container(
-      width: double.infinity,
+    return Padding(
       padding: EdgeInsets.fromLTRB(
         AppSpacing.md,
-        MediaQuery.paddingOf(context).top + (dense ? 4 : AppSpacing.sm),
+        AppSpacing.xs,
         AppSpacing.md,
-        dense ? AppSpacing.sm : AppSpacing.lg,
+        AppSpacing.xs,
       ),
-      decoration: BoxDecoration(
-        gradient: AppGradients.brand,
-        borderRadius: const BorderRadius.vertical(
-          bottom: Radius.circular(AppRadius.xl),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.28),
-            blurRadius: 26,
-            offset: const Offset(0, 12),
-          ),
-        ],
+      child: ApMHeaderWidget(
+        title: 'RSU SAKINA IDAMAN',
+        subtitle: subtitle == null
+            ? '$title  •  ANJUNGAN PENDAFTARAN MANDIRI'
+            : '$title  •  $subtitle',
+        badge: badge ?? 'ANJUNGAN PENDAFTARAN MANDIRI',
+        onBack: onBack ?? () => Navigator.maybePop(context),
+        trailing: trailing,
       ),
+    );
+  }
+}
+
+class _LogoBadgePainter extends CustomPainter {
+  const _LogoBadgePainter({required this.borderColor});
+
+  final Color borderColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final inset = 2.0;
+    final outer = RRect.fromRectAndCorners(
+      Rect.fromLTWH(
+        inset,
+        inset,
+        size.width - inset * 2,
+        size.height - inset * 2,
+      ),
+      topLeft: Radius.circular(size.height * 0.42),
+      topRight: Radius.circular(size.height * 0.18),
+      bottomLeft: Radius.circular(size.height * 0.18),
+      bottomRight: Radius.circular(size.height * 0.42),
+    );
+
+    canvas.drawRRect(
+      outer,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0x66FFFFFF), Color(0x2234D399), Color(0x22FFFFFF)],
+        ).createShader(outer.outerRect),
+    );
+    canvas.drawRRect(
+      outer,
+      Paint()
+        ..color = borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    final accent = Paint()
+      ..color = const Color(0xFF34D399)
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(center.dx - size.height * 0.28, size.height - 4),
+      Offset(center.dx + size.height * 0.12, size.height - 4),
+      accent,
+    );
+
+    canvas.drawCircle(
+      Offset(size.width - 5, 5),
+      2.5,
+      Paint()..color = Colors.white.withValues(alpha: 0.85),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _LogoBadgePainter oldDelegate) =>
+      oldDelegate.borderColor != borderColor;
+}
+
+class _HeaderIdentityLogo extends StatelessWidget {
+  const _HeaderIdentityLogo({required this.size, required this.compact});
+
+  final double size;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final frame = size;
+    final frameWidth = frame * 1.38;
+    final radius = compact ? 18.0 : 24.0;
+
+    return SizedBox(
+      width: frameWidth,
+      height: frame,
       child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
         children: [
-          const Positioned.fill(child: _HeaderPattern()),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  _CircleAction(
-                    icon: Icons.arrow_back_rounded,
-                    tooltip: 'Kembali',
-                    onTap: onBack ?? () => Navigator.maybePop(context),
-                  ),
-                  const Spacer(),
-                  if (showLogo)
-                    Text(
-                      'RSU SAKINA IDAMAN',
-                      style: TextStyle(
-                        fontFamily: AppText.family,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1,
-                        color: Colors.white.withValues(alpha: 0.92),
-                      ),
-                    ),
-                  const Spacer(),
-                  if (trailing != null)
-                    trailing!
-                  else if (showLogo)
-                    _HeaderLogo(size: dense ? 46 : 56)
-                  else
-                    const SizedBox(width: 44),
-                ],
-              ),
-              SizedBox(
-                height: dense
-                    ? 4
-                    : isCompact
-                    ? AppSpacing.sm
-                    : AppSpacing.md,
-              ),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: dense
-                    ? AppText.headerTitle(
-                        context,
-                      ).copyWith(fontSize: 22, height: 1.1)
-                    : AppText.headerTitle(context),
-              ),
-              if (subtitle != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  subtitle!,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: dense
-                      ? AppText.headerSubtitle(context).copyWith(fontSize: 12.5)
-                      : AppText.headerSubtitle(context),
+          CustomPaint(
+            size: Size(frameWidth, frame),
+            painter: _LogoBadgePainter(
+              borderColor: Colors.white.withValues(alpha: 0.58),
+            ),
+          ),
+          Container(
+            width: frameWidth - (compact ? 16 : 22),
+            height: frame - (compact ? 16 : 22),
+            padding: EdgeInsets.all(compact ? 5 : 7),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(radius),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF075B63).withValues(alpha: 0.16),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
                 ),
               ],
-              if (badge != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: dense ? 4 : 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (badgeIcon != null) ...[
-                        Icon(badgeIcon, size: 14, color: Colors.white),
-                        const SizedBox(width: 6),
-                      ],
-                      Text(
-                        badge!,
-                        style: const TextStyle(
-                          fontFamily: AppText.family,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.4,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
-                  ),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(radius - 5),
+              child: Image.asset(
+                'assets/images/logo_sakina.png',
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => Icon(
+                  Icons.local_hospital_rounded,
+                  size: frame * 0.48,
+                  color: AppColors.primary,
                 ),
-              ],
-            ],
+              ),
+            ),
           ),
           Positioned(
-            right: -30,
-            top: -30,
+            right: compact ? 2 : 4,
+            bottom: compact ? 4 : 6,
             child: Container(
-              width: 130,
-              height: 130,
+              width: compact ? 10 : 12,
+              height: compact ? 10 : 12,
               decoration: BoxDecoration(
+                color: const Color(0xFF34D399),
                 shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    accent.withValues(alpha: 0.35),
-                    accent.withValues(alpha: 0),
-                  ],
-                ),
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF34D399).withValues(alpha: 0.7),
+                    blurRadius: 10,
+                  ),
+                ],
               ),
             ),
           ),
@@ -185,104 +546,252 @@ class AppPageHeader extends StatelessWidget {
   }
 }
 
-/// Logo rumah sakit di sisi kanan header.
-class _HeaderLogo extends StatelessWidget {
-  const _HeaderLogo({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: size,
-      height: size,
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.6),
-          width: 1.5,
-        ),
-      ),
-      child: ClipOval(
-        child: Image.asset(
-          'assets/images/logo_sakina.png',
-          fit: BoxFit.contain,
-          errorBuilder: (_, _, _) => Icon(
-            Icons.local_hospital_rounded,
-            size: size * 0.6,
-            color: AppColors.primary,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CircleAction extends StatelessWidget {
-  const _CircleAction({required this.icon, this.onTap, this.tooltip});
+class _HeaderBackButton extends StatelessWidget {
+  const _HeaderBackButton({
+    required this.icon,
+    required this.compact,
+    this.onTap,
+    this.tooltip,
+  });
 
   final IconData icon;
+  final bool compact;
   final VoidCallback? onTap;
   final String? tooltip;
 
   @override
   Widget build(BuildContext context) {
     final button = Material(
-      color: Colors.white.withValues(alpha: 0.18),
-      shape: const CircleBorder(),
+      color: Colors.white.withValues(alpha: 0.14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(compact ? 10 : 14),
+        side: BorderSide(color: Colors.white.withValues(alpha: 0.28)),
+      ),
       child: InkWell(
-        customBorder: const CircleBorder(),
+        borderRadius: BorderRadius.circular(compact ? 10 : 14),
         onTap: onTap,
-        child: SizedBox(
-          width: 42,
-          height: 42,
-          child: Icon(icon, color: Colors.white, size: 20),
-        ),
+        child: Icon(icon, color: Colors.white, size: compact ? 18 : 22),
       ),
     );
 
-    if (tooltip == null) return button;
-    return Tooltip(message: tooltip!, child: button);
+    return tooltip == null ? button : Tooltip(message: tooltip!, child: button);
   }
 }
 
-class _HeaderPattern extends StatelessWidget {
-  const _HeaderPattern();
+class _HeaderWave extends StatelessWidget {
+  const _HeaderWave();
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(painter: _CrossPatternPainter());
+    return CustomPaint(painter: _HeaderWavePainter());
   }
 }
 
-class _CrossPatternPainter extends CustomPainter {
+class _HeaderWavePainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = Colors.white.withValues(alpha: 0.075);
+    final path = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(0, 16)
+      ..quadraticBezierTo(size.width * 0.20, 2, size.width * 0.43, 14)
+      ..quadraticBezierTo(size.width * 0.68, 27, size.width, 8)
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(path, paint);
+
+    final ecg = Paint()
+      ..color = Colors.white.withValues(alpha: 0.10)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final ecgPath = Path()
+      ..moveTo(size.width * 0.18, 15)
+      ..lineTo(size.width * 0.24, 15)
+      ..lineTo(size.width * 0.255, 8)
+      ..lineTo(size.width * 0.275, 20)
+      ..lineTo(size.width * 0.295, 15)
+      ..lineTo(size.width * 0.35, 15);
+    canvas.drawPath(ecgPath, ecg);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _HeaderDateTime extends StatelessWidget {
+  const _HeaderDateTime({
+    required this.now,
+    required this.compact,
+    this.veryCompact = false,
+  });
+
+  final DateTime now;
+  final bool compact;
+  final bool veryCompact;
+
+  @override
+  Widget build(BuildContext context) {
+    const weekdays = [
+      'Senin',
+      'Selasa',
+      'Rabu',
+      'Kamis',
+      'Jumat',
+      'Sabtu',
+      'Minggu',
+    ];
+    const months = [
+      'Januari',
+      'Februari',
+      'Maret',
+      'April',
+      'Mei',
+      'Juni',
+      'Juli',
+      'Agustus',
+      'September',
+      'Oktober',
+      'November',
+      'Desember',
+    ];
+    final date =
+        '${weekdays[now.weekday - 1]}, ${now.day.toString().padLeft(2, '0')} '
+        '${months[now.month - 1]} ${now.year}';
+    final time =
+        '${now.hour.toString().padLeft(2, '0')}:'
+        '${now.minute.toString().padLeft(2, '0')}:'
+        '${now.second.toString().padLeft(2, '0')}';
+
+    return Row(
+      mainAxisSize: veryCompact ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        Icon(
+          Icons.calendar_month_rounded,
+          size: veryCompact ? 10 : (compact ? 13 : 16),
+          color: Colors.white.withValues(alpha: 0.82),
+        ),
+        SizedBox(width: veryCompact ? 3 : 6),
+        Flexible(
+          child: Text(
+            date,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.inter(
+              fontSize: veryCompact ? 8 : (compact ? 9.5 : 12),
+              fontWeight: FontWeight.w700,
+              color: Colors.white.withValues(alpha: 0.88),
+            ),
+          ),
+        ),
+        SizedBox(width: veryCompact ? 5 : (compact ? 8 : 14)),
+        Icon(
+          Icons.schedule_rounded,
+          size: veryCompact ? 10 : (compact ? 13 : 16),
+          color: Colors.white.withValues(alpha: 0.82),
+        ),
+        SizedBox(width: veryCompact ? 3 : 6),
+        Text(
+          time,
+          style: GoogleFonts.inter(
+            fontFeatures: const [FontFeature.tabularFigures()],
+            fontSize: veryCompact ? 8 : (compact ? 9.5 : 12),
+            fontWeight: FontWeight.w800,
+            color: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HeaderMonogramPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.07)
+      ..color = Colors.white.withValues(alpha: 0.055)
+      ..style = PaintingStyle.fill;
+
+    canvas.drawCircle(
+      Offset(size.width * 0.18, size.height * 0.48),
+      size.width * 0.72,
+      paint,
+    );
+
+    final line = Paint()
+      ..color = Colors.white.withValues(alpha: 0.12)
+      ..strokeWidth = 1.2;
+    canvas.drawLine(
+      Offset(size.width * 0.72, 20),
+      Offset(size.width * 0.72, size.height - 20),
+      line,
+    );
+
+    final textPainter = TextPainter(
+      text: TextSpan(
+        text: 'SI',
+        style: TextStyle(
+          fontFamily: AppText.family,
+          fontSize: size.width * 0.42,
+          fontWeight: FontWeight.w900,
+          color: Colors.white.withValues(alpha: 0.16),
+        ),
+      ),
+      textDirection: ui.TextDirection.ltr,
+    )..layout();
+    textPainter.paint(
+      canvas,
+      Offset(size.width * 0.12, (size.height - textPainter.height) / 2),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _HeaderMedicalPattern extends StatelessWidget {
+  const _HeaderMedicalPattern();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(painter: _HeaderMedicalPatternPainter());
+  }
+}
+
+class _HeaderMedicalPatternPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final crossPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.055)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
+      ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round;
 
-    const step = 54.0;
-    const arm = 8.0;
-    for (var x = step / 2; x < size.width; x += step) {
-      for (var y = step / 2; y < size.height; y += step) {
-        final center = Offset(x, y);
-        canvas.drawLine(
-          center.translate(-arm, 0),
-          center.translate(arm, 0),
-          paint,
-        );
-        canvas.drawLine(
-          center.translate(0, -arm),
-          center.translate(0, arm),
-          paint,
-        );
+    const step = 58.0;
+    for (var x = 20.0; x < size.width; x += step) {
+      for (var y = 18.0; y < size.height; y += step) {
+        canvas.drawLine(Offset(x - 6, y), Offset(x + 6, y), crossPaint);
+        canvas.drawLine(Offset(x, y - 6), Offset(x, y + 6), crossPaint);
       }
     }
+
+    final ecgPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.10)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final ecg = Path();
+    final y = size.height * 0.68;
+    ecg.moveTo(size.width * 0.42, y);
+    ecg.lineTo(size.width * 0.48, y);
+    ecg.lineTo(size.width * 0.50, y - 10);
+    ecg.lineTo(size.width * 0.52, y + 8);
+    ecg.lineTo(size.width * 0.54, y);
+    ecg.lineTo(size.width * 0.68, y);
+    canvas.drawPath(ecg, ecgPaint);
   }
 
   @override
@@ -572,7 +1081,6 @@ class _DiagonalStripePainter extends CustomPainter {
 
     final textPainter = TextPainter(
       text: TextSpan(
-        text: 'SAKINA',
         style: TextStyle(
           fontFamily: AppText.family,
           fontSize: fontSize,
@@ -580,10 +1088,10 @@ class _DiagonalStripePainter extends CustomPainter {
           letterSpacing: fontSize * 0.055,
           color: AppColors.primary.withValues(alpha: 0.065),
         ),
+        children: const [TextSpan(text: 'RSU SAKINA\nIDAMAN')],
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: ui.TextDirection.ltr,
       textAlign: TextAlign.center,
-      maxLines: 1,
     )..layout(maxWidth: size.width * 1.5);
 
     canvas.save();
@@ -610,7 +1118,7 @@ class _DiagonalStripePainter extends CustomPainter {
           color: AppColors.primary.withValues(alpha: 0.12),
         ),
       ),
-      textDirection: TextDirection.ltr,
+      textDirection: ui.TextDirection.ltr,
     )..layout();
 
     brandPainter.paint(
@@ -669,7 +1177,7 @@ class _GlowBubble extends StatelessWidget {
   }
 }
 
-/// Lottie-free animated "scan line" untuk memberi kesan scanner aktif.
+/// Lottie-free animated "scan capsule" untuk memberi kesan scanner aktif.
 class ScanPulse extends StatefulWidget {
   const ScanPulse({super.key, this.color = AppColors.accent});
 
@@ -699,33 +1207,35 @@ class _ScanPulseState extends State<ScanPulse>
       builder: (context, _) {
         final progress = Curves.easeInOut.transform(_controller.value);
         return SizedBox(
-          height: 18,
+          width: 64,
+          height: 10,
           child: Stack(
             children: [
               Center(
                 child: Container(
-                  height: 2,
-                  margin: const EdgeInsets.symmetric(horizontal: 12),
+                  width: 64,
+                  height: 3,
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(2),
-                    color: widget.color.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(99),
+                    color: widget.color.withValues(alpha: 0.14),
                   ),
                 ),
               ),
-              Align(
-                alignment: Alignment(-1 + 2 * progress, 0),
-                child: FractionallySizedBox(
-                  widthFactor: 0.45,
+              Positioned(
+                left: 23 * progress,
+                top: 3,
+                child: Transform.scale(
+                  scale: 0.82 + (0.18 * (1 - (progress - 0.5).abs() * 2)),
                   child: Container(
-                    height: 2,
-                    margin: const EdgeInsets.symmetric(horizontal: 12),
+                    width: 18,
+                    height: 4,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(2),
+                      borderRadius: BorderRadius.circular(99),
                       color: widget.color,
                       boxShadow: [
                         BoxShadow(
                           color: widget.color.withValues(alpha: 0.7),
-                          blurRadius: 10,
+                          blurRadius: 6,
                         ),
                       ],
                     ),

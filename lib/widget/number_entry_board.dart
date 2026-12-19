@@ -427,7 +427,13 @@ class _ScannerDisplay extends StatelessWidget {
                   ],
                 ),
               ),
-              if (hasText) const Positioned.fill(child: ScanPulse()),
+              if (hasText)
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 3,
+                  child: Center(child: ScanPulse()),
+                ),
               // Kolom tersembunyi untuk menangkap input barcode scanner.
               SizedBox(
                 width: 0,
@@ -480,6 +486,47 @@ class NumberKeypad extends StatelessWidget {
   final VoidCallback onClear;
   final Color accent;
 
+  static const _KeyStyle _digitStyle = _KeyStyle(
+    background: AppGradients.keypadDigit,
+    border: AppColors.keypadBorder,
+    pressedBackground: AppGradients.keypadDigitPressed,
+    pressedBorder: AppColors.keypadBorderPressed,
+    shadow: AppShadow.keypad,
+    pressedShadow: AppShadow.keypadPressed,
+    textColor: AppColors.keypadKeyText,
+  );
+
+  static const _KeyStyle _backspaceStyle = _KeyStyle(
+    background: AppGradients.keypadBackspace,
+    border: AppColors.keypadBorder,
+    pressedBackground: AppGradients.keypadBackspacePressed,
+    pressedBorder: AppColors.keypadBorderPressed,
+    shadow: AppShadow.keypad,
+    pressedShadow: AppShadow.keypadPressed,
+    textColor: AppColors.keypadTealStrong,
+  );
+
+  static const _KeyStyle _clearStyle = _KeyStyle(
+    background: AppGradients.keypadClear,
+    border: AppColors.keypadClear,
+    pressedBackground: AppGradients.keypadClearPressed,
+    pressedBorder: AppColors.keypadClearPressed,
+    shadow: AppShadow.keypad,
+    pressedShadow: AppShadow.keypadPressed,
+    textColor: AppColors.keypadClear,
+  );
+
+  static _KeyStyle _styleFor(String key) {
+    switch (key) {
+      case 'backspace':
+        return _backspaceStyle;
+      case 'clear':
+        return _clearStyle;
+      default:
+        return _digitStyle;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
@@ -487,7 +534,7 @@ class NumberKeypad extends StatelessWidget {
         final bounded = constraints.maxHeight.isFinite;
         // Padding 10 + border 1 pada semua sisi.
         final innerWidth = constraints.maxWidth - 22;
-        final innerHeight = constraints.maxHeight.isFinite
+        final innerHeight = bounded
             ? constraints.maxHeight - 22
             : double.infinity;
         final gap = (innerWidth * 0.03).clamp(10.0, 18.0);
@@ -517,7 +564,7 @@ class NumberKeypad extends StatelessWidget {
             color: AppColors.surface,
             borderRadius: BorderRadius.circular(AppRadius.lg),
             boxShadow: AppShadow.soft,
-            border: Border.all(color: AppColors.border),
+            border: Border.all(color: AppColors.keypadBorder),
           ),
           child: bounded
               ? Column(children: [for (final r in rows) Expanded(child: r)])
@@ -555,36 +602,17 @@ class NumberKeypad extends StatelessWidget {
     );
   }
 
-  static Color _keyBackground(String key, Color accent) {
-    switch (key) {
-      case 'backspace':
-        return AppColors.surfaceMuted;
-      case 'clear':
-        return AppColors.dangerSoft;
-      default:
-        return AppColors.surfaceMuted;
-    }
-  }
-
-  static Color _keyBorder(String key, Color accent) {
-    switch (key) {
-      case 'clear':
-        return AppColors.danger.withValues(alpha: 0.35);
-      default:
-        return AppColors.border;
-    }
-  }
-
   Widget _buildKey(String key, double fontSize) {
+    final style = _styleFor(key);
     late final VoidCallback onTap;
-    Widget child;
+    late final Widget child;
     switch (key) {
       case 'backspace':
         onTap = onBackspace;
         child = Icon(
           Icons.backspace_rounded,
-          size: fontSize * 0.9,
-          color: AppColors.textSecondary,
+          size: fontSize * 0.92,
+          color: style.textColor,
         );
         break;
       case 'clear':
@@ -596,7 +624,7 @@ class NumberKeypad extends StatelessWidget {
             fontFamily: AppText.family,
             fontSize: fontSize,
             fontWeight: FontWeight.w800,
-            color: AppColors.danger,
+            color: style.textColor,
           ),
         );
         break;
@@ -609,7 +637,7 @@ class NumberKeypad extends StatelessWidget {
             fontFamily: AppText.family,
             fontSize: fontSize,
             fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
+            color: style.textColor,
           ),
         );
     }
@@ -617,11 +645,30 @@ class NumberKeypad extends StatelessWidget {
     return _KeyButton(
       key: ValueKey('keypad-$key'),
       onTap: onTap,
-      background: _keyBackground(key, accent),
-      border: _keyBorder(key, accent),
+      style: style,
       child: child,
     );
   }
+}
+
+class _KeyStyle {
+  const _KeyStyle({
+    required this.background,
+    required this.border,
+    required this.pressedBackground,
+    required this.pressedBorder,
+    required this.shadow,
+    required this.pressedShadow,
+    required this.textColor,
+  });
+
+  final Gradient background;
+  final Color border;
+  final Gradient pressedBackground;
+  final Color pressedBorder;
+  final List<BoxShadow> shadow;
+  final List<BoxShadow> pressedShadow;
+  final Color textColor;
 }
 
 class _KeyButton extends StatefulWidget {
@@ -629,14 +676,12 @@ class _KeyButton extends StatefulWidget {
     super.key,
     required this.onTap,
     required this.child,
-    required this.background,
-    required this.border,
+    required this.style,
   });
 
   final VoidCallback onTap;
   final Widget child;
-  final Color background;
-  final Color border;
+  final _KeyStyle style;
 
   @override
   State<_KeyButton> createState() => _KeyButtonState();
@@ -647,29 +692,33 @@ class _KeyButtonState extends State<_KeyButton> {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(AppRadius.keypad);
+    final style = widget.style;
+
     return AnimatedScale(
-      scale: _pressed ? 0.93 : 1,
+      scale: _pressed ? 0.965 : 1,
       duration: const Duration(milliseconds: 90),
+      curve: Curves.easeOutCubic,
       child: Material(
-        color: widget.background,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        color: Colors.transparent,
+        borderRadius: radius,
         child: InkWell(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: radius,
           onTap: widget.onTap,
           onHighlightChanged: (value) => setState(() => _pressed = value),
-          child: Container(
+          splashColor: Colors.black.withValues(alpha: 0.08),
+          highlightColor: Colors.white.withValues(alpha: 0.22),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 90),
+            curve: Curves.easeOutCubic,
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: widget.border),
-              boxShadow: _pressed
-                  ? null
-                  : const [
-                      BoxShadow(
-                        color: Color(0x0A000000),
-                        blurRadius: 6,
-                        offset: Offset(0, 3),
-                      ),
-                    ],
+              gradient: _pressed ? style.pressedBackground : style.background,
+              borderRadius: radius,
+              border: Border.all(
+                color: _pressed ? style.pressedBorder : style.border,
+                width: 1.5,
+              ),
+              boxShadow: _pressed ? style.pressedShadow : style.shadow,
             ),
             child: Center(child: widget.child),
           ),
