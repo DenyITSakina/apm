@@ -81,7 +81,7 @@ def get_account_from_db():
         cursor = connection.cursor(dictionary=True)
         cursor.execute(
             "SELECT username, password FROM vclaim_accounts "
-            "WHERE is_active = 1 LIMIT 1"
+            "LIMIT 1"
         )
         result = cursor.fetchone()
         if result:
@@ -361,11 +361,11 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
             pyautogui.hotkey("ctrl", "a")
             pyautogui.write(username, interval=0)
 
-            pyautogui.click(583, 576)
+            pyautogui.click(587, 574)
             pyautogui.hotkey("ctrl", "a")
             pyautogui.write(password, interval=0)
 
-            pyautogui.click(642, 659)
+            pyautogui.click(643, 659)
             print(">>> Auto login Frista dikirim (koordinat)")
 
             if nomor:
