@@ -42,12 +42,12 @@ AFTER_PROCESS_NAME = "After.exe"
 FRISTA_PROCESS_NAME = "Frista.exe"
 
 POLL_INTERVAL = 0.01
-AFTER_LAUNCH_TIMEOUT = 5
-# AFTER_LOGIN_TIMEOUT = 12
+AFTER_LAUNCH_TIMEOUT = 8
+AFTER_LOGIN_TIMEOUT = 12
 AFTER_EXIT_TIMEOUT = 180
 FRISTA_LAUNCH_TIMEOUT = 10
-MAX_AFTER_ATTEMPTS = 1
-FAST_FAIL_AFTER_LOGIN = 3
+MAX_AFTER_ATTEMPTS = 3
+FAST_FAIL_AFTER_LOGIN = 8
 
 FRISTA_SUCCESS_TEXTS = (
     "peserta telah terdaftar hari ini",
@@ -207,10 +207,16 @@ def run_after(username, password):
             kill_process(AFTER_PROCESS_NAME)
         return False
 
+    # Tunggu window benar-benar siap sebelum mengetik
+    time.sleep(1.0)
+
     login_time = time.time()
-    pyautogui.write(username, interval=0.02)
+    pyautogui.write(username, interval=0.05)
+    time.sleep(0.2)
     pyautogui.press("tab")
-    pyautogui.write(password, interval=0.02)
+    time.sleep(0.2)
+    pyautogui.write(password, interval=0.05)
+    time.sleep(0.2)
     pyautogui.press("enter")
     print(">>> Auto login After.exe dikirim")
 
