@@ -14,8 +14,8 @@ const String sidikJariExePath =
     r"C:\Program Files (x86)\BPJS Kesehatan\Aplikasi Sidik Jari BPJS Kesehatan\After.exe";
 const String fristaExePath = r"C:\frista\Frista.exe";
 
-const Duration _sidikJariLaunchTimeout = Duration(seconds: 5);
-const Duration _sidikJariExitTimeout = Duration(seconds: 180);
+const Duration _sidikJariLaunchTimeout = Duration(seconds: 3);
+const Duration _sidikJariExitTimeout = Duration(seconds: 60);
 const int _maxSidikJariAttempts = 1;
 
 const int _maxLogBytes = 2 * 1024 * 1024;
@@ -498,6 +498,8 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
     if (stopwatch.elapsed >= timeout) {
       return SidikJariStatus.timeout;
     }
+
+    await Future<void>.delayed(const Duration(seconds: 2));
   }
 }
 
