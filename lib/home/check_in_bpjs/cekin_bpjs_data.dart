@@ -658,8 +658,7 @@ class _CekinBpjsDataPageState extends State<CekinBpjsDataPage> {
       return;
     }
 
-    // Validasi hanya berhasil bila muncul teks "Sidik Jari Peserta Sudah
-    // Terdaftar"; selain itu dianggap gagal.
+    // Lanjut ke SEP hanya setelah After/Frista mengonfirmasi peserta terdaftar.
     if (sukses != true) {
       sedangProses = false;
       debugPrint('Alasan gagal: $lastSidikJariReason');
@@ -673,7 +672,7 @@ class _CekinBpjsDataPageState extends State<CekinBpjsDataPage> {
       return;
     }
 
-    // Setelah aplikasi sidik jari ditutup -> langsung proses pembuatan SEP (loading via bloc).
+    // Setelah verifikasi sukses, proses SEP dilanjutkan sementara aplikasi diminimalkan.
     HapticFeedback.mediumImpact();
     AppLog.instance.write(
       'Lanjut ke poli (pembuatan SEP) | rm=${AppLog.maskNomor(data.rm)} | '

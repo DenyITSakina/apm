@@ -59,7 +59,13 @@ FRISTA_FAIL_TEXTS = (
     "tidak ditemukan",
     "tidak sesuai",
     "belum terdaftar",
-    "gagal",
+    "gagal disimpan",
+    "gagal diproses",
+    "gagal menyimpan",
+    "proses gagal",
+    "sidik jari gagal",
+    "peserta gagal",
+    "registrasi gagal",
     "penolakan",
 )
 
@@ -68,6 +74,7 @@ DEFAULT_PASSWORD = None
 
 user32 = ctypes.windll.user32
 SW_RESTORE = 9
+SW_MINIMIZE = 6
 
 def get_account_from_db():
     """Ambil satu account aktif (tanpa no_peserta)."""
@@ -190,6 +197,33 @@ def activate_window(process_name, timeout=5):
         time.sleep(POLL_INTERVAL)
 
 
+def minimize_window(process_name):
+    """Minimize the existing application window without closing its process."""
+    hwnd = find_window(process_name)
+    if not hwnd:
+        return False
+    user32.ShowWindow(hwnd, SW_MINIMIZE)
+    return True
+
+
+def clear_frista_number_and_minimize():
+    """Clear the participant field and leave Frista running in the background."""
+    if not is_process_running(FRISTA_PROCESS_NAME):
+        return False
+    try:
+        if not activate_window(FRISTA_PROCESS_NAME, 2):
+            return False
+        pyautogui.press("esc")
+        time.sleep(0.1)
+        pyautogui.click(804, 394)
+        pyautogui.hotkey("ctrl", "a")
+        pyautogui.press("delete")
+        return minimize_window(FRISTA_PROCESS_NAME)
+    except Exception as exc:
+        print(f"[!] Gagal membersihkan form/minimize Frista: {exc}")
+        return False
+
+
 def fast_type(text, interval=0.02):
     """Tulis cepat ke field aktif."""
     pyautogui.write(text, interval=interval)
@@ -295,6 +329,59 @@ foreach($p in (Get-Process -Name Frista -ErrorAction SilentlyContinue | Where-Ob
         return ""
 
 
+def is_frista_login_form_visible():
+    """Return whether a visible Frista password field indicates login is needed."""
+    ps = r"""
+$ErrorActionPreference='Stop'
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+$processes=@(Get-Process -Name Frista -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 })
+if($processes.Count -eq 0){ Write-Output 'APP_CLOSED'; exit 2 }
+$hasWindowTitle=$false
+foreach($p in $processes){
+  $title=($p.MainWindowTitle -as [string]).Trim()
+  if($title){
+    $hasWindowTitle=$true
+    if($title -match '(?i)login'){
+      Write-Output 'LOGIN_REQUIRED'
+      exit 0
+    }
+  }
+  try{
+    $root=[System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+    $all=$root.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition)
+    foreach($e in $all){
+      try{
+        $c=$e.Current
+        if($c.ControlType -eq [System.Windows.Automation.ControlType]::Edit -and
+          $c.IsPassword -and $c.IsEnabled -and -not $c.IsOffscreen){
+          Write-Output 'LOGIN_REQUIRED'
+          exit 0
+        }
+      }catch{}
+    }
+  }catch{}
+}
+if($hasWindowTitle){ Write-Output 'SESSION_ACTIVE'; exit 0 }
+Write-Output 'CHECK_FAILED'
+exit 3
+"""
+    result = subprocess.run(
+        ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps],
+        capture_output=True,
+        text=True,
+        timeout=3,
+        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+    )
+    output = (result.stdout or "").strip()
+    if result.returncode != 0 or "CHECK_FAILED" in output or "APP_CLOSED" in output:
+        raise RuntimeError(
+            f"Gagal memeriksa status login Frista (exit {result.returncode}): "
+            f"{(result.stderr or output).strip()}"
+        )
+    return "LOGIN_REQUIRED" in output
+
+
 def get_frista_texts_ocr():
     """Fallback OCR (belum tersedia): kembalikan teks kosong."""
     return ""
@@ -317,17 +404,21 @@ def _is_frista_terdaftar(texts):
 def _is_frista_gagal(texts):
     """True bila ada teks hasil gagal (selain teks sukses)."""
     t = _rapikan_teks(texts)
+    if _is_frista_terdaftar(t):
+        return False
     return any(k in t for k in FRISTA_FAIL_TEXTS)
 
 
 # ===== FRISTA =====
 def start_frista_and_login(username, password, nomor=None, result_file=None):
-    """Buka Frista, login otomatis, isi no peserta, dan deteksi hasil jika diberikan."""
+    """Use Frista, log in only when needed, then fill and monitor the participant number."""
+    nomor_dikirim = False
     if not os.path.exists(FRISTA_PATH):
         print(f"[!] Frista.exe tidak ditemukan: {FRISTA_PATH}")
         return False
 
-    if not is_process_running(FRISTA_PROCESS_NAME):
+    app_was_running = is_process_running(FRISTA_PROCESS_NAME)
+    if not app_was_running:
         print(">>> Membuka Frista ...")
         launch_application(FRISTA_PATH)
     else:
@@ -370,18 +461,25 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
         old_pause = pyautogui.PAUSE
         pyautogui.PAUSE = 0
         try:
-            pyautogui.click(587, 507)
-            pyautogui.hotkey("ctrl", "a")
-            pyautogui.write(username, interval=0)
+            perlu_login = not app_was_running
+            if app_was_running:
+                perlu_login = is_frista_login_form_visible()
 
-            pyautogui.click(587, 574)
-            pyautogui.hotkey("ctrl", "a")
-            pyautogui.write(password, interval=0)
+            if perlu_login:
+                pyautogui.click(584, 505)
+                pyautogui.hotkey("ctrl", "a")
+                pyautogui.write(username, interval=0)
 
-            pyautogui.click(643, 659)
-            print(">>> Auto login Frista dikirim (koordinat)")
+                pyautogui.click(585,574)
+                pyautogui.hotkey("ctrl", "a")
+                pyautogui.write(password, interval=0)
 
-            time.sleep(1.0)
+                pyautogui.click(641, 659)
+                print(">>> Auto login Frista dikirim (form login terdeteksi)")
+                time.sleep(1.0)
+            else:
+                print(">>> Sesi Frista masih aktif, login dilewati")
+
             if nomor:
                 activate_window(FRISTA_PROCESS_NAME, 3)
                 hwnd = find_window(FRISTA_PROCESS_NAME)
@@ -389,16 +487,17 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                     user32.BringWindowToTop(hwnd)
                     user32.SetForegroundWindow(hwnd)
                 time.sleep(0.1)
-                pyautogui.click(804, 394)
+                pyautogui.click(804, 393)
                 pyautogui.hotkey("ctrl", "a")
                 pyautogui.write(str(nomor), interval=0)
                 pyautogui.press("enter")
+                nomor_dikirim = True
                 print(f">>> No peserta dikirim: {_mask_nomor(nomor)}")
 
                 wait_total = 10
                 batal_coords = [
-                    (959, 626), (1060, 641), (1060, 608), (862, 612),
-                    (833, 638), (958, 649), (901, 633), (959, 594), (1042, 616),
+                    (957,622), (861,605), (1062,638), (938,609),
+                    (979,645), (1069,643), (1035,606),
                 ]
                 # Countdown tampil di layar Windows via PowerShell (tanpa tkinter Python).
                 ps_countdown = (
@@ -429,8 +528,8 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                 if hwnd:
                     user32.BringWindowToTop(hwnd)
                     user32.SetForegroundWindow(hwnd)
-                pyautogui.click(944, 524)
-                print(">>> Ambil foto dikirim (koordinat 944,524)")
+                pyautogui.click(959,521)
+                print(">>> Ambil foto dikirim (koordinat 959,521)")
 
                 print(">>> Monitoring: nomor tetap terisi, deteksi hasil Frista...")
                 monitor_deadline = time.time() + 130  # detik
@@ -447,7 +546,7 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                         user32.BringWindowToTop(hwnd)
                         user32.SetForegroundWindow(hwnd)
                     time.sleep(0.1)
-                    pyautogui.click(818, 390)
+                    pyautogui.click(804, 393)
                     time.sleep(0.05)
                     pyautogui.hotkey("ctrl", "a")
                     pyautogui.press("delete")
@@ -469,19 +568,13 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                             texts = get_frista_texts()
                             if not _is_frista_terdaftar(texts):
                                 texts = texts + " " + get_frista_texts_ocr()
-                            if _is_frista_terdaftar(texts):
-                                print(">>> Hasil Frista: Peserta telah terdaftar hari ini / sudah terdaftar (berhasil)")
-                                kill_process(FRISTA_PROCESS_NAME)
-                                print(">>> Frista ditutup otomatis (tanpa klik)")
-
-                                # pyautogui.click(707, 562)
-                                # time.sleep(0.05)
-                                # pyautogui.click(1219, 265)
-                                success = True
-                                break
                             if _is_frista_gagal(texts):
                                 print(">>> Hasil Frista gagal (teks validasi tidak cocok)")
                                 failed = True
+                                break
+                            if _is_frista_terdaftar(texts):
+                                print(">>> Hasil Frista: Peserta telah terdaftar hari ini / sudah terdaftar (berhasil)")
+                                success = True
                                 break
                         except Exception:
                             pass
@@ -489,19 +582,13 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                     if not success and now - last_refill >= 15.0:
                         try:
                             texts = get_frista_texts()
-                            if _is_frista_terdaftar(texts):
-                                print(">>> Hasil Frista: Peserta telah terdaftar hari ini / sudah terdaftar (berhasil)")
-                                kill_process(FRISTA_PROCESS_NAME)
-                                print(">>> Frista ditutup otomatis (tanpa klik)")
-
-                                # pyautogui.click(707, 562)
-                                # time.sleep(0.05)
-                                # pyautogui.click(1219, 265)
-                                success = True
-                                break
                             if _is_frista_gagal(texts):
                                 print(">>> Hasil Frista gagal (teks validasi tidak cocok)")
                                 failed = True
+                                break
+                            if _is_frista_terdaftar(texts):
+                                print(">>> Hasil Frista: Peserta telah terdaftar hari ini / sudah terdaftar (berhasil)")
+                                success = True
                                 break
                         except Exception:
                             pass
@@ -521,12 +608,6 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                                     break
                     time.sleep(0.05)
 
-                if result_file:
-                    try:
-                        with open(result_file, "w", encoding="utf-8") as rf:
-                            rf.write("SUCCESS" if success else "FAILED")
-                    except Exception:
-                        pass
                 if success:
                     print(">>> FRISTA_SUCCESS")
                 elif failed:
@@ -534,16 +615,38 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                 else:
                     print(">>> FRISTA_FAILED (teks sukses tidak ditemukan)")
 
-                if is_process_running(FRISTA_PROCESS_NAME):
-                    kill_process(FRISTA_PROCESS_NAME)
-                    print(">>> Frista ditutup")
+                form_cleared = clear_frista_number_and_minimize()
+                if form_cleared:
+                    print(">>> Nomor Frista dibersihkan, aplikasi diminimalkan")
+                else:
+                    print("[!] Form Frista tidak berhasil dibersihkan/minimalkan")
+                if result_file:
+                    try:
+                        with open(result_file, "w", encoding="utf-8") as rf:
+                            rf.write("SUCCESS" if success else "FAILED")
+                    except Exception as exc:
+                        print(f"[!] Gagal menulis status Frista: {exc}")
         finally:
             pyautogui.PAUSE = old_pause
             if not nomor and is_process_running(FRISTA_PROCESS_NAME):
-                kill_process(FRISTA_PROCESS_NAME)
-                print(">>> Frista ditutup otomatis (nomor peserta tidak diberikan)")
+                if minimize_window(FRISTA_PROCESS_NAME):
+                    print(">>> Frista diminimalkan")
+                else:
+                    print("[!] Window Frista tidak ditemukan untuk diminimalkan")
     except Exception as exc:
         print(f"[!] Gagal auto-login/isi Frista: {exc}")
+        if is_process_running(FRISTA_PROCESS_NAME):
+            if nomor_dikirim:
+                clear_frista_number_and_minimize()
+            else:
+                minimize_window(FRISTA_PROCESS_NAME)
+        if result_file:
+            try:
+                with open(result_file, "w", encoding="utf-8") as rf:
+                    rf.write("FAILED")
+            except Exception as file_exc:
+                print(f"[!] Gagal menulis status Frista: {file_exc}")
+        return False
 
     return True
 

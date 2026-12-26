@@ -134,14 +134,163 @@ void tutupSidikJariCepat() {
   unawaited(closeSidikJariExe());
 }
 
-void _closeSidikJariOnFailFast() {
-  tutupSidikJariCepat();
+Future<void> _bersihkanDanMinimalkanSidikJari() async {
+  if (kIsWeb) return;
+
+  const script = r'''
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class SidikJariWindow {
+  [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+}
+"@
+
+$processes = @(Get-Process -Name After -ErrorAction SilentlyContinue |
+  Where-Object { $_.MainWindowHandle -ne 0 })
+if ($processes.Count -eq 0) { Write-Output 'APP_CLOSED'; exit 0 }
+
+$proc = $null
+$root = $null
+foreach ($candidate in $processes) {
+  try {
+    $candidateRoot = [System.Windows.Automation.AutomationElement]::FromHandle($candidate.MainWindowHandle)
+    $condition = New-Object System.Windows.Automation.PropertyCondition(
+      [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'ao')
+    if ($candidateRoot.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)) {
+      $proc = $candidate
+      $root = $candidateRoot
+      break
+    }
+  } catch { }
 }
 
-Future<void> _closeSudahTerdaftar() async {
-  if (kIsWeb) return;
-  await closeSidikJariExe();
-  _logSidikJari("Aplikasi sidik jari (After.exe) ditutup setelah sukses");
+if (-not $proc) { $proc = $processes[0]; $root = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle) }
+[SidikJariWindow]::ShowWindow($proc.MainWindowHandle, 9) | Out-Null
+[SidikJariWindow]::SetForegroundWindow($proc.MainWindowHandle) | Out-Null
+
+$popupCocok = $false
+$afterPids = @($processes | ForEach-Object { $_.Id })
+try {
+  $topWindows = [System.Windows.Automation.AutomationElement]::RootElement.FindAll(
+    [System.Windows.Automation.TreeScope]::Children,
+    [System.Windows.Automation.Condition]::TrueCondition)
+  foreach ($window in $topWindows) {
+    try {
+      if ($afterPids -notcontains $window.Current.ProcessId) { continue }
+      $elements = $window.FindAll(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.Condition]::TrueCondition)
+      $texts = @($window.Current.Name)
+      foreach ($element in $elements) {
+        if ($element.Current.Name) { $texts += $element.Current.Name }
+      }
+      $dialogText = $texts -join ' '
+      if ($dialogText -match '(?i)sidik\s+jari(?:\s+peserta)?\s+tidak\s+ditemukan') {
+        $popupCocok = $true
+        $okButton = $null
+        foreach ($element in $elements) {
+          try {
+            $current = $element.Current
+            if ($current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and
+              $current.Name.Trim() -match '^(?i:ok|oke)$') {
+              $okButton = $element
+              break
+            }
+          } catch { }
+        }
+        if ($okButton) {
+          try {
+            $okButton.GetCurrentPattern(
+              [System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+            Write-Output 'FINGERPRINT_NOT_FOUND_OK_CLICKED'
+          } catch {
+            Write-Output ('FINGERPRINT_NOT_FOUND_OK_FAILED ' + $_.Exception.Message)
+          }
+        } else {
+          Write-Output 'FINGERPRINT_NOT_FOUND_OK_BUTTON_NOT_FOUND'
+        }
+        break
+      }
+    } catch { }
+  }
+} catch {
+  Write-Output ('POPUP_DETECTION_FAILED ' + $_.Exception.Message)
+}
+
+if (-not $popupCocok) {
+  [System.Windows.Forms.SendKeys]::SendWait('{ESC}')
+}
+Start-Sleep -Milliseconds 150
+$root = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+
+$condition = New-Object System.Windows.Automation.PropertyCondition(
+  [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'au')
+$number = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+if ($number) {
+  try {
+    $number.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue('')
+    Write-Output 'NUMBER_CLEARED'
+  } catch {
+    try {
+      $number.SetFocus()
+      [System.Windows.Forms.SendKeys]::SendWait('^a')
+      [System.Windows.Forms.SendKeys]::SendWait('{DELETE}')
+      Write-Output 'NUMBER_CLEARED'
+    } catch {
+      Write-Output ('NUMBER_CLEAR_FAILED ' + $_.Exception.Message)
+    }
+  }
+} else {
+  Write-Output 'NUMBER_FIELD_NOT_FOUND'
+}
+[SidikJariWindow]::ShowWindow($proc.MainWindowHandle, 6) | Out-Null
+''';
+
+  try {
+    final result = await Process.run('powershell.exe', [
+      '-NoProfile',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-Command',
+      script,
+    ]);
+    final output = result.stdout.toString().trim();
+    if (result.exitCode != 0) {
+      _logSidikJari(
+        "Gagal membersihkan/minimalkan After.exe: ${result.stderr}",
+      );
+    } else if (output.contains('APP_CLOSED')) {
+      _logSidikJari("After.exe sudah tertutup; cleanup tidak diperlukan");
+    } else {
+      if (output.contains('FINGERPRINT_NOT_FOUND_OK_CLICKED')) {
+        _logSidikJari(
+          "Popup sidik jari tidak ditemukan dikonfirmasi dengan tombol OK",
+        );
+      }
+      if (output.contains('FINGERPRINT_NOT_FOUND_OK_BUTTON_NOT_FOUND') ||
+          output.contains('FINGERPRINT_NOT_FOUND_OK_FAILED') ||
+          output.contains('POPUP_DETECTION_FAILED')) {
+        _logSidikJari("Gagal klik OK popup sidik jari: $output");
+      }
+      if (output.contains('NUMBER_CLEAR_FAILED') ||
+          output.contains('NUMBER_FIELD_NOT_FOUND')) {
+        _logSidikJari("Peringatan cleanup After.exe: $output");
+      } else if (!output.contains('FINGERPRINT_NOT_FOUND_OK_CLICKED') &&
+          !output.contains('FINGERPRINT_NOT_FOUND_OK_BUTTON_NOT_FOUND') &&
+          !output.contains('FINGERPRINT_NOT_FOUND_OK_FAILED') &&
+          !output.contains('POPUP_DETECTION_FAILED')) {
+        _logSidikJari("After.exe tetap berjalan; cleanup: $output");
+      }
+    }
+  } catch (e) {
+    _logSidikJari("Gagal membersihkan/minimalkan After.exe: $e");
+  }
 }
 
 String _escapePowerShell(String value) => value.replaceAll("'", "''");
@@ -215,9 +364,7 @@ const String _namaScriptOcr = 'sidik_jari_ocr.ps1';
 const List<String> _teksSuksesSidikJari = [
   'Sidik Jari Peserta Sudah Terdaftar',
   'Peserta Sudah Terdaftar',
-  'Sudah Terdaftar',
-  'Sidik Jari Berhasil',
-  'Berhasil',
+  'Peserta Telah Terdaftar',
 ];
 
 final Set<String> _teksSuksesSidikJariLower = _teksSuksesSidikJari
@@ -457,19 +604,19 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
       if (validasiSukses(statusUi.dialog)) {
         lastTeksSidikJari = _ringkasTeks(statusUi.dialog);
         _logSidikJari("Sukses terdeteksi (dialog): $lastTeksSidikJari");
-        await _closeSudahTerdaftar();
+        await _bersihkanDanMinimalkanSidikJari();
         return SidikJariStatus.selesai;
       }
       if (validasiSukses(statusUi.windowUtama)) {
         lastTeksSidikJari = _ringkasTeks(statusUi.windowUtama);
         _logSidikJari("Sukses terdeteksi (window utama): $lastTeksSidikJari");
-        await _closeSudahTerdaftar();
+        await _bersihkanDanMinimalkanSidikJari();
         return SidikJariStatus.selesai;
       }
       if (validasiSukses(teksGabungan)) {
         lastTeksSidikJari = _ringkasTeks(teksGabungan);
         _logSidikJari("Sukses terdeteksi (gabungan): $lastTeksSidikJari");
-        await _closeSudahTerdaftar();
+        await _bersihkanDanMinimalkanSidikJari();
         return SidikJariStatus.selesai;
       }
     }
@@ -477,7 +624,7 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
     if (_mengandungKunciGagal(teksGabungan)) {
       lastTeksSidikJari = _ringkasTeks(teksGabungan);
       _logSidikJari("Teks gagal terdeteksi: $lastTeksSidikJari");
-      _closeSidikJariOnFailFast();
+      await _bersihkanDanMinimalkanSidikJari();
       return SidikJariStatus.popupError;
     }
 
@@ -486,9 +633,9 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
       final statusDialog = _klasifikasiDialog(statusUi.dialog);
       if (statusDialog != null) {
         if (statusDialog == SidikJariStatus.popupError) {
-          _closeSidikJariOnFailFast();
+          await _bersihkanDanMinimalkanSidikJari();
         } else if (statusDialog == SidikJariStatus.selesai) {
-          await _closeSudahTerdaftar();
+          await _bersihkanDanMinimalkanSidikJari();
         }
         _logSidikJari("Dialog hasil terdeteksi: $lastTeksSidikJari");
         return statusDialog;
@@ -499,7 +646,7 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
     if (statusUtama == SidikJariStatus.popupError) {
       lastTeksSidikJari = _ringkasTeks(statusUi.windowUtama);
       _logSidikJari("Teks penolakan terdeteksi: $lastTeksSidikJari");
-      _closeSidikJariOnFailFast();
+      await _bersihkanDanMinimalkanSidikJari();
       return SidikJariStatus.popupError;
     }
 
@@ -541,8 +688,18 @@ function Find-AfterWindow {
     Select-Object -First 1
 }
 
-# After.exe buddakan 2 proses; pilih yang benar-benar punya form login (id 'ao').
+# After.exe memakai dua proses; pilih form login atau form nomor yang aktif.
 function Find-AfterForm {
+  foreach ($p in (Get-Process -Name After -ErrorAction SilentlyContinue |
+    Where-Object { $_.MainWindowHandle -ne 0 })) {
+    try {
+      $r = [System.Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+      $cond = New-Object System.Windows.Automation.PropertyCondition(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, 'au')
+      $found = $r.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $cond)
+      if ($found -and $found.Current.IsEnabled) { return $p }
+    } catch { }
+  }
   foreach ($p in (Get-Process -Name After -ErrorAction SilentlyContinue |
     Where-Object { $_.MainWindowHandle -ne 0 })) {
     try {
@@ -597,14 +754,19 @@ while ((Get-Date) -lt $deadline) {
 }
 if (-not $proc) { Write-Output 'STEP=WINDOW_NOT_FOUND'; exit 2 }
 
-# Tunggu form login benar-benar siap (bukan hanya window splash).
+# Tunggu form aplikasi benar-benar siap (login atau sesi yang sudah aktif).
 $deadline = (Get-Date).AddSeconds($WindowTimeoutSec)
 $formSiap = $false
 while ((Get-Date) -lt $deadline) {
   $proc = Find-AfterForm
   if ($proc) {
     $root = Get-Root $proc
-    if (Get-El $root 'ao') { $formSiap = $true; break }
+    $loginButton = Get-El $root 'ao'
+    $numberField = Get-El $root 'au'
+    if ($loginButton -or ($numberField -and $numberField.Current.IsEnabled)) {
+      $formSiap = $true
+      break
+    }
   }
 }
 if (-not $formSiap) { Write-Output 'STEP=FIELDS_NOT_FOUND'; exit 3 }
@@ -622,14 +784,20 @@ $editNomor = Get-El $root 'au'
 $radioId = if ($Mode -eq 'NIK') { 'as' } else { 'ar' }
 $radio = Get-El $root $radioId
 
-if (-not $editUser -or -not $editPass -or -not $btnLogin -or -not $editNomor) {
-  Write-Output 'STEP=FIELDS_NOT_FOUND'
+$sudahLogin = $false
+if ($editNomor) { $sudahLogin = $editNomor.Current.IsEnabled }
+if ($sudahLogin) {
+  Write-Output 'STEP=FIELDS_OK'
+  Write-Output 'STEP=SESSION_ACTIVE'
+} elseif (-not $editUser -or -not $editPass -or -not $btnLogin) {
+  Write-Output 'STEP=LOGIN_FIELDS_NOT_FOUND'
   exit 3
+} else {
+  Write-Output 'STEP=LOGIN_FIELDS_OK'
 }
-Write-Output 'STEP=FIELDS_OK'
 
 # Pre-flight 1: After.ini ideally punya WSURL. Tidak boleh memblokir alur —
-# pada mesin tanpa WSURL login tetap berhasil, jadi hanya dicatat sebagai warning.
+# pada mesin tanpa WSURL proses tetap dicoba, jadi hanya dicatat sebagai warning.
 $ini = Join-Path (Split-Path $proc.Path) 'After.ini'
 if (Test-Path $ini) {
   $line = Select-String -Path $ini -Pattern '^\s*WSURL\s*=\s*(.*)$' | Select-Object -First 1
@@ -648,62 +816,74 @@ foreach ($t in (Get-Texts $root)) {
 }
 if ($readerProblem -ne '') { Write-Output ("STEP=WARN_READER " + $readerProblem) } else { Write-Output 'STEP=READER_OK' }
 
-try {
-  $editUser.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($User)
-  Write-Output 'STEP=USER_OK'
-} catch {
-  Write-Output ("STEP=USER_FAIL " + $_.Exception.Message)
-  exit 4
-}
-
-# Password: WPF PasswordBox menolak SetFocus saat window belum benar-benar aktif.
-# Coba beberapa strategi: (1) SetFocus langsung, (2) fokus username lalu TAB.
-$passOk = $false
-$lewatTab = $false
-for ($i = 0; $i -lt 8; $i++) {
-  Activate-After $proc
+if (-not $sudahLogin) {
   try {
-    $editPass.SetFocus()
-    $passOk = $true
-    break
-  } catch { }
+    $editUser.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($User)
+    Write-Output 'STEP=USER_OK'
+  } catch {
+    Write-Output ("STEP=USER_FAIL " + $_.Exception.Message)
+    exit 4
+  }
+
+  # Password: WPF PasswordBox menolak SetFocus saat window belum benar-benar aktif.
+  # Coba beberapa strategi: (1) SetFocus langsung, (2) fokus username lalu TAB.
+  $passOk = $false
+  $lewatTab = $false
+  for ($i = 0; $i -lt 8; $i++) {
+    Activate-After $proc
+    try {
+      $editPass.SetFocus()
+      $passOk = $true
+      break
+    } catch { }
+    try {
+      $editUser.SetFocus()
+      [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
+      $passOk = $true
+      $lewatTab = $true
+      break
+    } catch { }
+  }
+  if (-not $passOk) {
+    Write-Output 'STEP=PASS_FAIL tidak bisa memfokuskan field password'
+    exit 5
+  }
+  if ($lewatTab) { Write-Output 'STEP=PASS_VIA_TAB' }
+
+  [System.Windows.Forms.SendKeys]::SendWait('^a')
+  Send-Text $Password
+  Write-Output 'STEP=PASS_OK'
+
   try {
-    $editUser.SetFocus()
-    [System.Windows.Forms.SendKeys]::SendWait('{TAB}')
-    $passOk = $true
-    $lewatTab = $true
-    break
-  } catch { }
-}
-if (-not $passOk) {
-  Write-Output 'STEP=PASS_FAIL tidak bisa memfokuskan field password'
-  exit 5
-}
-if ($lewatTab) { Write-Output 'STEP=PASS_VIA_TAB' }
+    $btnLogin.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Write-Output 'STEP=LOGIN_CLICKED'
+  } catch {
+    Write-Output ("STEP=LOGIN_FAIL " + $_.Exception.Message)
+    exit 6
+  }
 
-[System.Windows.Forms.SendKeys]::SendWait('^a')
-Send-Text $Password
-Write-Output 'STEP=PASS_OK'
-
-try {
-  $btnLogin.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-  Write-Output 'STEP=LOGIN_CLICKED'
-} catch {
-  Write-Output ("STEP=LOGIN_FAIL " + $_.Exception.Message)
-  exit 6
+  $deadline = (Get-Date).AddSeconds($LoginTimeoutSec)
+  $siap = $false
+  while ((Get-Date) -lt $deadline) {
+    $proc = Find-AfterForm
+    if (-not $proc) { Write-Output 'STEP=APP_CLOSED_DURING_LOGIN'; exit 7 }
+    $root = Get-Root $proc
+    $found = Get-El $root 'au'
+    if ($found -and $found.Current.IsEnabled) { $siap = $true; break }
+  }
+  if (-not $siap) { Write-Output 'STEP=LOGIN_TIMEOUT'; exit 8 }
+  $editNomor = Get-El $root 'au'
+  Write-Output 'STEP=LOGIN_OK'
+} else {
+  Write-Output 'STEP=LOGIN_SKIPPED_SESSION_ACTIVE'
 }
 
-$deadline = (Get-Date).AddSeconds($LoginTimeoutSec)
-$siap = $false
-while ((Get-Date) -lt $deadline) {
-  $proc = Find-AfterWindow
-  if (-not $proc) { Write-Output 'STEP=APP_CLOSED_DURING_LOGIN'; exit 7 }
-  $root = Get-Root $proc
-  $found = Get-El $root 'au'
-  if ($found -and $found.Current.IsEnabled) { $siap = $true; break }
+$editNomor = Get-El $root 'au'
+if (-not $editNomor -or -not $editNomor.Current.IsEnabled) {
+  Write-Output 'STEP=FIELDS_NOT_FOUND'
+  exit 3
 }
-if (-not $siap) { Write-Output 'STEP=LOGIN_TIMEOUT'; exit 8 }
-Write-Output 'STEP=LOGIN_OK'
+$radio = Get-El $root $radioId
 
 if ($radio) {
   try {
@@ -916,6 +1096,9 @@ String _alasanDariLangkah(List<String> langkah) {
   }
   if (cari('STEP=FIELDS_NOT_FOUND') != null) {
     return 'field login tidak ditemukan (versi aplikasi berubah?)';
+  }
+  if (cari('STEP=LOGIN_FIELDS_NOT_FOUND') != null) {
+    return 'sesi login belum aktif tetapi field login tidak ditemukan';
   }
   if (cari('STEP=USER_FAIL') != null) return 'username gagal diisi';
   if (cari('STEP=PASS_FAIL') != null) return 'password gagal diisi';
@@ -1404,7 +1587,7 @@ Future<bool> openExe(
           lastSidikJariReason =
               "proses tidak muncul dalam ${_sidikJariLaunchTimeout.inSeconds} dtk";
           _logSidikJari("GAGAL percobaan $percobaan: $lastSidikJariReason");
-          _closeSidikJariOnFailFast();
+          await _bersihkanDanMinimalkanSidikJari();
           if (percobaan < _maxSidikJariAttempts) {
             continue;
           }
@@ -1442,7 +1625,7 @@ Future<bool> openExe(
               ? 'aplikasi sidik jari menutup diri saat otomasi'
               : 'aplikasi sidik jari menutup diri saat otomasi (${hasilOto.alasan})';
           _logSidikJari("GAGAL percobaan $percobaan: $lastSidikJariReason");
-          _closeSidikJariOnFailFast();
+          await _bersihkanDanMinimalkanSidikJari();
           if (percobaan < _maxSidikJariAttempts) {
             continue;
           }
@@ -1452,7 +1635,7 @@ Future<bool> openExe(
             ? 'otomasi sidik jari gagal'
             : hasilOto.alasan;
         _logSidikJari("GAGAL percobaan $percobaan: $lastSidikJariReason");
-        _closeSidikJariOnFailFast();
+        await _bersihkanDanMinimalkanSidikJari();
         if (percobaan < _maxSidikJariAttempts) {
           continue;
         }
@@ -1477,7 +1660,7 @@ Future<bool> openExe(
           lastSidikJariReason =
               "ditolak aplikasi: ${lastTeksSidikJari ?? 'pesan tidak terbaca'}";
           _logSidikJari("GAGAL percobaan $percobaan: $lastSidikJariReason");
-          _closeSidikJariOnFailFast();
+          await _bersihkanDanMinimalkanSidikJari();
           if (percobaan < _maxSidikJariAttempts) {
             continue;
           }
@@ -1487,7 +1670,7 @@ Future<bool> openExe(
               "belum selesai dalam ${_sidikJariExitTimeout.inMinutes} menit"
               "${lastTeksSidikJari != null && lastTeksSidikJari != 'teks UI tidak terbaca' ? ' ($lastTeksSidikJari)' : ''}";
           _logSidikJari("GAGAL percobaan $percobaan: $lastSidikJariReason");
-          _closeSidikJariOnFailFast();
+          await _bersihkanDanMinimalkanSidikJari();
           if (percobaan < _maxSidikJariAttempts) {
             continue;
           }
@@ -1784,7 +1967,7 @@ Future<void> sendNoPeserta(BuildContext context, String nomor) async {
       }
 
       if (await isSidikJariRunning()) {
-        _closeSidikJariOnFailFast();
+        await _bersihkanDanMinimalkanSidikJari();
       }
       return;
     }
