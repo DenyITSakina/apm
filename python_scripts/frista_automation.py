@@ -41,7 +41,7 @@ AFTER_PATH = (
 AFTER_PROCESS_NAME = "After.exe"
 FRISTA_PROCESS_NAME = "Frista.exe"
 
-POLL_INTERVAL = 0.01
+POLL_INTERVAL = 0.05
 AFTER_LAUNCH_TIMEOUT = 8
 AFTER_LOGIN_TIMEOUT = 12
 AFTER_EXIT_TIMEOUT = 180
@@ -145,11 +145,11 @@ def kill_process(name):
 
 def wait_until(predicate, timeout):
     """Polling cepat: True bila predicate terpenuhi sebelum timeout."""
-    deadline = time.time() + timeout
+    deadline = time.monotonic() + timeout
     while True:
         if predicate():
             return True
-        if time.time() >= deadline:
+        if time.monotonic() >= deadline:
             return False
         time.sleep(POLL_INTERVAL)
 
@@ -178,13 +178,16 @@ def find_window(process_name):
 
 def activate_window(process_name, timeout=5):
     """Aktifkan window proses (restore bila minimize)."""
-    ok = wait_until(lambda: find_window(process_name) is not None, timeout)
-    hwnd = find_window(process_name)
-    if not ok or not hwnd:
-        return False
-    user32.ShowWindow(hwnd, SW_RESTORE)
-    user32.SetForegroundWindow(hwnd)
-    return True
+    deadline = time.monotonic() + timeout
+    while True:
+        hwnd = find_window(process_name)
+        if hwnd:
+            user32.ShowWindow(hwnd, SW_RESTORE)
+            user32.SetForegroundWindow(hwnd)
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(POLL_INTERVAL)
 
 
 def fast_type(text, interval=0.02):
@@ -229,13 +232,13 @@ def run_after(username, password):
         if not is_process_running(AFTER_PROCESS_NAME):
             print("[!] After.exe tertutup cepat setelah login")
             return False
-        time.sleep(0.01)
+        time.sleep(POLL_INTERVAL)
 
     activate_window(AFTER_PROCESS_NAME, 1)
 
     deadline = time.time() + AFTER_EXIT_TIMEOUT
     while is_process_running(AFTER_PROCESS_NAME) and time.time() < deadline:
-        time.sleep(0.02)
+        time.sleep(POLL_INTERVAL)
 
     if is_process_running(AFTER_PROCESS_NAME):
         print("[!] After.exe masih berjalan setelah batas waktu")
@@ -341,9 +344,9 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
             shown = True
             break
         if not is_process_running(FRISTA_PROCESS_NAME):
-            time.sleep(0.01)
+            time.sleep(POLL_INTERVAL)
             continue
-        time.sleep(0.01)
+        time.sleep(POLL_INTERVAL)
 
     if not shown and not wait_until(
         lambda: is_process_running(FRISTA_PROCESS_NAME), 2
@@ -378,8 +381,8 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
             pyautogui.click(643, 659)
             print(">>> Auto login Frista dikirim (koordinat)")
 
+            time.sleep(1.0)
             if nomor:
-                time.sleep(1.0)
                 activate_window(FRISTA_PROCESS_NAME, 3)
                 hwnd = find_window(FRISTA_PROCESS_NAME)
                 if hwnd:
@@ -536,6 +539,9 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                     print(">>> Frista ditutup")
         finally:
             pyautogui.PAUSE = old_pause
+            if not nomor and is_process_running(FRISTA_PROCESS_NAME):
+                kill_process(FRISTA_PROCESS_NAME)
+                print(">>> Frista ditutup otomatis (nomor peserta tidak diberikan)")
     except Exception as exc:
         print(f"[!] Gagal auto-login/isi Frista: {exc}")
 
