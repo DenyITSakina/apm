@@ -106,17 +106,21 @@ def get_account_from_db():
     return DEFAULT_USER, DEFAULT_PASSWORD
 
 
-def process_names():
-    names = []
-    for proc in psutil.process_iter(["name"]):
-        name = (proc.info["name"] or "").lower()
-        if name:
-            names.append(name)
-    return names
-
-
 def is_process_running(name):
-    return name.lower() in process_names()
+    target = name.casefold()
+    for proc in psutil.process_iter(["name"]):
+        try:
+            process_name = proc.info["name"]
+        except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+            continue
+        if process_name and process_name.casefold() == target:
+            return True
+    return False
+
+
+def launch_application(executable):
+    """Start a GUI app asynchronously from its own installation directory."""
+    return subprocess.Popen([executable], cwd=os.path.dirname(executable))
 
 
 def kill_process(name):
@@ -197,7 +201,7 @@ def run_after(username, password):
         return False
 
     if not is_process_running(AFTER_PROCESS_NAME):
-        proc = subprocess.Popen([AFTER_PATH])
+        proc = launch_application(AFTER_PATH)
     else:
         print(">>> After.exe sudah berjalan, tidak membuka instance baru")
 
@@ -322,7 +326,7 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
 
     if not is_process_running(FRISTA_PROCESS_NAME):
         print(">>> Membuka Frista ...")
-        subprocess.Popen([FRISTA_PATH])
+        launch_application(FRISTA_PATH)
     else:
         print(">>> Frista sudah berjalan, lanjut pengisian otomatis")
 

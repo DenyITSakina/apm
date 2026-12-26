@@ -16,6 +16,8 @@ const String fristaExePath = r"C:\frista\Frista.exe";
 
 const Duration _sidikJariLaunchTimeout = Duration(seconds: 3);
 const Duration _sidikJariExitTimeout = Duration(seconds: 60);
+const Duration _sidikJariStatusPollInterval = Duration(seconds: 1);
+const int _sidikJariOcrPollInterval = 2;
 const int _maxSidikJariAttempts = 1;
 
 const int _maxLogBytes = 2 * 1024 * 1024;
@@ -212,6 +214,10 @@ const String _namaScriptOcr = 'sidik_jari_ocr.ps1';
 
 const List<String> _teksSuksesSidikJari = [
   'Sidik Jari Peserta Sudah Terdaftar',
+  'Peserta Sudah Terdaftar',
+  'Sudah Terdaftar',
+  'Sidik Jari Berhasil',
+  'Berhasil',
 ];
 
 final Set<String> _teksSuksesSidikJariLower = _teksSuksesSidikJari
@@ -419,7 +425,9 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
   bool validasiSukses(String teks) => _mengandungTeksSukses(teks);
 
   while (true) {
-    final statusUi = await bacaStatusSidikJari(cobaOcr: nomorPolling % 5 == 0);
+    final statusUi = await bacaStatusSidikJari(
+      cobaOcr: nomorPolling % _sidikJariOcrPollInterval == 0,
+    );
     nomorPolling++;
 
     if (!statusUi.aplikasiTerbuka) {
@@ -499,7 +507,7 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
       return SidikJariStatus.timeout;
     }
 
-    await Future<void>.delayed(const Duration(seconds: 2));
+    await Future<void>.delayed(_sidikJariStatusPollInterval);
   }
 }
 
@@ -979,9 +987,9 @@ Future<StatusSidikJari> bacaStatusSidikJari({bool cobaOcr = true}) async {
     final teksUi = '$dialog $windowUtama $peringatan'.trim();
     final teksUiBersih = _rapikanTeks(teksUi);
 
-    if (cobaOcr && teksUiBersih.length < 10) {
+    if (cobaOcr && !_mengandungTeksSukses(teksUiBersih)) {
       _logSidikJari(
-        "UI Automation teks minim (${teksUiBersih.length} char), mencoba OCR...",
+        "Teks sukses belum terbaca dari UI Automation, mencoba OCR...",
       );
       final ocrText = await _jalankanOcr();
       if (ocrText.isNotEmpty) {
