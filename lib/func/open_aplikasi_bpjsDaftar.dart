@@ -14,10 +14,10 @@ const String sidikJariExePath =
     r"C:\Program Files (x86)\BPJS Kesehatan\Aplikasi Sidik Jari BPJS Kesehatan\After.exe";
 const String fristaExePath = r"C:\frista\Frista.exe";
 
-const Duration _sidikJariLaunchTimeout = Duration(seconds: 3);
-const Duration _sidikJariExitTimeout = Duration(seconds: 60);
-const Duration _sidikJariStatusPollInterval = Duration(seconds: 1);
-const int _sidikJariOcrPollInterval = 2;
+const Duration _sidikJariLaunchTimeout = Duration(seconds: 1);
+const Duration _sidikJariExitTimeout = Duration(seconds: 10);
+const Duration _sidikJariStatusPollInterval = Duration(milliseconds: 500);
+const int _sidikJariOcrPollInterval = 4;
 const int _maxSidikJariAttempts = 1;
 
 const int _maxLogBytes = 2 * 1024 * 1024;
@@ -374,13 +374,19 @@ final Set<String> _teksSuksesSidikJariLower = _teksSuksesSidikJari
 const String _isiScriptOcr = r'''
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
+Add-Type -AssemblyName System.Drawing
+$ocrEngineType = [Type]'Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime'
+$ocrResultType = [Type]'Windows.Media.Ocr.OcrResult, Windows.Foundation, ContentType=WindowsRuntime'
+$bitmapDecoderType = [Type]'Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType=WindowsRuntime'
+$softwareBitmapType = [Type]'Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics.Imaging, ContentType=WindowsRuntime'
+$randomAccessStreamType = [Type]'Windows.Storage.Streams.RandomAccessStream, Windows.Storage.Streams, ContentType=WindowsRuntime'
 $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]
 
-$ocrEngine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()
-if (-not $ocrEngine) { Write-Output 'OCR_ENGINE_FAILED'; exit 1 }
+$ocrEngine = $ocrEngineType::TryCreateFromUserProfileLanguages()
+if (-not $ocrEngine) { Write-Output 'OCR_ERROR=OCR engine tidak tersedia'; exit 0 }
 
 $targets = @(Get-Process -Name After -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.Id })
-if ($targets.Count -eq 0) { Write-Output 'APP_CLOSED'; exit 1 }
+if ($targets.Count -eq 0) { Write-Output 'OCR_ERROR=After.exe tidak memiliki window'; exit 0 }
 
 Add-Type @"
 using System;
@@ -390,7 +396,6 @@ public static class WndList {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
-  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint nFlags);
   public delegate bool EnumProc(IntPtr h, IntPtr l);
   public struct RECT { public int Left, Top, Right, Bottom; }
 }
@@ -409,7 +414,12 @@ $cb = [WndList+EnumProc]{
 [WndList]::EnumWindows($cb, [IntPtr]::Zero) | Out-Null
 
 $allText = @()
+$captureErrors = @()
 foreach ($h in $handles) {
+  $bmp = $null
+  $g = $null
+  $stream = $null
+  $ras = $null
   try {
     $rect = New-Object WndList+RECT
     if (-not [WndList]::GetWindowRect($h, [ref]$rect)) { continue }
@@ -419,26 +429,23 @@ foreach ($h in $handles) {
 
     $bmp = New-Object System.Drawing.Bitmap $w, $hgt
     $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $hdc = $g.GetHdc()
-    [WndList]::PrintWindow($h, $hdc, 2) | Out-Null
-    $g.ReleaseHdc($hdc)
-    $g.Dispose()
+    $g.CopyFromScreen($rect.Left, $rect.Top, 0, 0, $bmp.Size,
+      [System.Drawing.CopyPixelOperation]::SourceCopy)
 
     $stream = New-Object System.IO.MemoryStream
     $bmp.Save($stream, [System.Drawing.Imaging.ImageFormat]::Png)
     $stream.Position = 0
-    $bmp.Dispose()
 
-    $ras = [Windows.Storage.Streams.RandomAccessStream]::FromStream($stream)
-    $bitmap = [Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($ras)
-    $task = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.BitmapDecoder]).Invoke($null, @($bitmap))
+    $ras = $randomAccessStreamType::FromStream($stream)
+    $bitmap = $bitmapDecoderType::CreateAsync($ras)
+    $task = $asTask.MakeGenericMethod($bitmapDecoderType).Invoke($null, @($bitmap))
     $decoder = $task.Result
     $swb = $decoder.GetSoftwareBitmapAsync()
-    $task2 = $asTask.MakeGenericMethod([Windows.Graphics.Imaging.SoftwareBitmap]).Invoke($null, @($swb))
+    $task2 = $asTask.MakeGenericMethod($softwareBitmapType).Invoke($null, @($swb))
     $softwareBitmap = $task2.Result
 
     $result = $ocrEngine.RecognizeAsync($softwareBitmap)
-    $task3 = $asTask.MakeGenericMethod([Windows.Media.Ocr.OcrResult]).Invoke($null, @($result))
+    $task3 = $asTask.MakeGenericMethod($ocrResultType).Invoke($null, @($result))
     $ocrResult = $task3.Result
 
     foreach ($line in $ocrResult.Lines) {
@@ -446,10 +453,24 @@ foreach ($h in $handles) {
       if ($txt.Length -gt 1) { $allText += $txt }
     }
     $ras.Dispose()
-  } catch { }
+    $ras = $null
+  } catch {
+    $captureErrors += $_.Exception.Message
+  } finally {
+    if ($ras) { $ras.Dispose() }
+    if ($stream) { $stream.Dispose() }
+    if ($g) { $g.Dispose() }
+    if ($bmp) { $bmp.Dispose() }
+  }
 }
-$unique = $allText | Select-Object -Unique
-Write-Output ($unique -join ' ~ ')
+$unique = @($allText | Select-Object -Unique)
+if ($unique.Count -gt 0) {
+  Write-Output ('OCR_TEXT=' + ($unique -join ' ~ '))
+} elseif ($captureErrors.Count -gt 0) {
+  Write-Output ('OCR_ERROR=' + (($captureErrors | Select-Object -Unique) -join ' | '))
+} else {
+  Write-Output 'OCR_EMPTY'
+}
 exit 0
 ''';
 
@@ -470,6 +491,7 @@ const List<String> _kunciGagal = [
   'tidak dapat terhubung',
   'tidak dapat tehubung',
   'transaksi belum dapat diproses',
+  'internal_server_error',
   'sudah kadaluarsa',
   'update versi terbaru',
   'koneksi mesin harus diisi',
@@ -515,7 +537,9 @@ const List<String> _kunciDialogInfo = [
 
 bool _adalahDialogInfo(String teks) {
   final t = _rapikanTeks(teks);
-  return _kunciDialogInfo.any(t.contains);
+  return _kunciDialogInfo.any(t.contains) &&
+      !_mengandungKunciGagal(t) &&
+      !_mengandungTeksSukses(t);
 }
 
 bool _mengandungTeksSukses(String teks) {
@@ -564,6 +588,7 @@ String _ringkasTeks(String teks) {
 }
 
 Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
+  lastTeksSidikJari = null;
   final stopwatch = Stopwatch()..start();
   var sudahBacaTeks = false;
   var sudahAbaikanDialogInfo = false;
@@ -600,25 +625,23 @@ Future<SidikJariStatus> waitSidikJariSelesai(Duration timeout) async {
     final teksGabungan =
         '${dialogInfo ? '' : statusUi.dialog} ${statusUi.windowUtama} ${statusUi.peringatan}';
 
-    if (!dialogInfo) {
-      if (validasiSukses(statusUi.dialog)) {
-        lastTeksSidikJari = _ringkasTeks(statusUi.dialog);
-        _logSidikJari("Sukses terdeteksi (dialog): $lastTeksSidikJari");
-        await _bersihkanDanMinimalkanSidikJari();
-        return SidikJariStatus.selesai;
-      }
-      if (validasiSukses(statusUi.windowUtama)) {
-        lastTeksSidikJari = _ringkasTeks(statusUi.windowUtama);
-        _logSidikJari("Sukses terdeteksi (window utama): $lastTeksSidikJari");
-        await _bersihkanDanMinimalkanSidikJari();
-        return SidikJariStatus.selesai;
-      }
-      if (validasiSukses(teksGabungan)) {
-        lastTeksSidikJari = _ringkasTeks(teksGabungan);
-        _logSidikJari("Sukses terdeteksi (gabungan): $lastTeksSidikJari");
-        await _bersihkanDanMinimalkanSidikJari();
-        return SidikJariStatus.selesai;
-      }
+    if (!dialogInfo && validasiSukses(statusUi.dialog)) {
+      lastTeksSidikJari = _ringkasTeks(statusUi.dialog);
+      _logSidikJari("Sukses terdeteksi (dialog): $lastTeksSidikJari");
+      await _bersihkanDanMinimalkanSidikJari();
+      return SidikJariStatus.selesai;
+    }
+    if (validasiSukses(statusUi.windowUtama)) {
+      lastTeksSidikJari = _ringkasTeks(statusUi.windowUtama);
+      _logSidikJari("Sukses terdeteksi (window utama): $lastTeksSidikJari");
+      await _bersihkanDanMinimalkanSidikJari();
+      return SidikJariStatus.selesai;
+    }
+    if (validasiSukses(teksGabungan)) {
+      lastTeksSidikJari = _ringkasTeks(teksGabungan);
+      _logSidikJari("Sukses terdeteksi (gabungan): $lastTeksSidikJari");
+      await _bersihkanDanMinimalkanSidikJari();
+      return SidikJariStatus.selesai;
     }
 
     if (_mengandungKunciGagal(teksGabungan)) {
@@ -990,6 +1013,7 @@ Future<String> _jalankanScriptPs({
   required String nama,
   required String isi,
   Map<String, String> environment = const {},
+  bool periksaExitCode = false,
 }) async {
   final file = File(
     '${Directory.systemTemp.path}${Platform.pathSeparator}$nama',
@@ -999,12 +1023,28 @@ Future<String> _jalankanScriptPs({
     await file.writeAsString(isi, flush: true);
   }
 
+  final arguments = [
+    '-NoProfile',
+    '-ExecutionPolicy',
+    'Bypass',
+    '-File',
+    file.path,
+  ];
   final result = await Process.run(
     'powershell.exe',
-    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', file.path],
+    arguments,
     environment: environment,
     runInShell: false,
   );
+
+  if (periksaExitCode && result.exitCode != 0) {
+    throw ProcessException(
+      'powershell.exe',
+      arguments,
+      result.stderr.toString(),
+      result.exitCode,
+    );
+  }
 
   return result.stdout.toString();
 }
@@ -1014,8 +1054,17 @@ Future<String> _jalankanOcr() async {
     final output = await _jalankanScriptPs(
       nama: _namaScriptOcr,
       isi: _isiScriptOcr,
+      periksaExitCode: true,
     );
-    return output.trim();
+    final trimmed = output.trim();
+    if (trimmed.startsWith('OCR_TEXT=')) {
+      return trimmed.substring('OCR_TEXT='.length).trim();
+    }
+    if (trimmed.startsWith('OCR_ERROR=')) {
+      _logSidikJari('OCR error: ${trimmed.substring('OCR_ERROR='.length)}');
+      return '';
+    }
+    return trimmed == 'OCR_EMPTY' ? '' : trimmed;
   } catch (e) {
     _logSidikJari("OCR error: $e");
     return '';
@@ -1170,7 +1219,9 @@ Future<StatusSidikJari> bacaStatusSidikJari({bool cobaOcr = true}) async {
     final teksUi = '$dialog $windowUtama $peringatan'.trim();
     final teksUiBersih = _rapikanTeks(teksUi);
 
-    if (cobaOcr && !_mengandungTeksSukses(teksUiBersih)) {
+    if (cobaOcr &&
+        teksUiBersih.isNotEmpty &&
+        !_mengandungTeksSukses(teksUiBersih)) {
       _logSidikJari(
         "Teks sukses belum terbaca dari UI Automation, mencoba OCR...",
       );
@@ -1184,7 +1235,9 @@ Future<StatusSidikJari> bacaStatusSidikJari({bool cobaOcr = true}) async {
           peringatan: '',
         );
       }
-      _logSidikJari("OCR juga gagal/menghasilkan teks kosong");
+      _logSidikJari(
+        "OCR tidak menghasilkan teks; lanjut memantau UI Automation",
+      );
     }
 
     return StatusSidikJari(
@@ -1666,8 +1719,11 @@ Future<bool> openExe(
           }
           break;
         case SidikJariStatus.timeout:
+          final durasiTunggu = _sidikJariExitTimeout.inMinutes > 0
+              ? "${_sidikJariExitTimeout.inMinutes} menit"
+              : "${_sidikJariExitTimeout.inSeconds} detik";
           lastSidikJariReason =
-              "belum selesai dalam ${_sidikJariExitTimeout.inMinutes} menit"
+              "belum selesai dalam $durasiTunggu"
               "${lastTeksSidikJari != null && lastTeksSidikJari != 'teks UI tidak terbaca' ? ' ($lastTeksSidikJari)' : ''}";
           _logSidikJari("GAGAL percobaan $percobaan: $lastSidikJariReason");
           await _bersihkanDanMinimalkanSidikJari();
