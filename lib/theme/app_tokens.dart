@@ -206,7 +206,7 @@ class AppInfo {
   const AppInfo._();
 
   static const String appName = 'APM RSU Sakina Idaman';
-  static const String version = '2.7.1';
+  static const String version = '2.7.2';
 
   static String get label => 'v$version';
 }

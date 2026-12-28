@@ -466,15 +466,15 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                 perlu_login = is_frista_login_form_visible()
 
             if perlu_login:
-                pyautogui.click(584, 505)
+                pyautogui.click(587,507)
                 pyautogui.hotkey("ctrl", "a")
                 pyautogui.write(username, interval=0)
 
-                pyautogui.click(585,574)
+                pyautogui.click(587,574)
                 pyautogui.hotkey("ctrl", "a")
                 pyautogui.write(password, interval=0)
 
-                pyautogui.click(641, 659)
+                pyautogui.click(643,659)
                 print(">>> Auto login Frista dikirim (form login terdeteksi)")
                 time.sleep(1.0)
             else:
@@ -487,7 +487,7 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                     user32.BringWindowToTop(hwnd)
                     user32.SetForegroundWindow(hwnd)
                 time.sleep(0.1)
-                pyautogui.click(804, 393)
+                pyautogui.click(804,394)
                 pyautogui.hotkey("ctrl", "a")
                 pyautogui.write(str(nomor), interval=0)
                 pyautogui.press("enter")
@@ -496,8 +496,8 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
 
                 wait_total = 10
                 batal_coords = [
-                    (957,622), (861,605), (1062,638), (938,609),
-                    (979,645), (1069,643), (1035,606),
+                    (959,626), (1060,641), (1060,608), (862,612),
+                    (959,594), (901,633), (958,649), (833,638), (1042,616),
                 ]
                 # Countdown tampil di layar Windows via PowerShell (tanpa tkinter Python).
                 ps_countdown = (
@@ -528,8 +528,8 @@ def start_frista_and_login(username, password, nomor=None, result_file=None):
                 if hwnd:
                     user32.BringWindowToTop(hwnd)
                     user32.SetForegroundWindow(hwnd)
-                pyautogui.click(959,521)
-                print(">>> Ambil foto dikirim (koordinat 959,521)")
+                pyautogui.click(944,524)
+                print(">>> Ambil foto dikirim (koordinat 944,524)")
 
                 print(">>> Monitoring: nomor tetap terisi, deteksi hasil Frista...")
                 monitor_deadline = time.time() + 130  # detik
