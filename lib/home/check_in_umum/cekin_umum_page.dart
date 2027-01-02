@@ -26,17 +26,23 @@ class _CekinUmumPageState extends State<CekinUmumPage> {
   final FocusNode focusNode = FocusNode();
   bool isProcessing = false;
   Timer? _inactivityTimer;
-  static const Duration _inactivityTimeout = Duration(minutes: 5);
+  static const Duration _inactivityTimeout = Duration(minutes: 1);
 
   bool get _isBpjs => widget.selectType.toLowerCase() == 'bpjs';
 
   @override
   void initState() {
     super.initState();
+    controller.addListener(_onControllerChanged);
     _startInactivityTimer();
     Future.delayed(const Duration(milliseconds: 250), () {
       if (mounted) focusNode.requestFocus();
     });
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    _resetInactivityTimer();
   }
 
   void _startInactivityTimer() {
@@ -57,6 +63,7 @@ class _CekinUmumPageState extends State<CekinUmumPage> {
   @override
   void dispose() {
     _inactivityTimer?.cancel();
+    controller.removeListener(_onControllerChanged);
     controller.dispose();
     focusNode.dispose();
     super.dispose();

@@ -28,15 +28,21 @@ class _CekinBpjsState extends State<CekinBpjs> {
   final FocusNode focusNode = FocusNode();
   bool isProcessing = false;
   Timer? _inactivityTimer;
-  static const Duration _inactivityTimeout = Duration(minutes: 5);
+  static const Duration _inactivityTimeout = Duration(minutes: 1);
 
   @override
   void initState() {
     super.initState();
+    controller.addListener(_onControllerChanged);
     _startInactivityTimer();
     Future.delayed(const Duration(milliseconds: 250), () {
       if (mounted) focusNode.requestFocus();
     });
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    _resetInactivityTimer();
   }
 
   void _startInactivityTimer() {
@@ -57,6 +63,7 @@ class _CekinBpjsState extends State<CekinBpjs> {
   @override
   void dispose() {
     _inactivityTimer?.cancel();
+    controller.removeListener(_onControllerChanged);
     controller.dispose();
     focusNode.dispose();
     super.dispose();

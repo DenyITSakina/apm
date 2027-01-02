@@ -1431,12 +1431,12 @@ Future<void> sendAutoLogin({
 }
 
 final ValueNotifier<String> sidikJariProgressText = ValueNotifier<String>(
-  'Memproses Sidik Jari',
+  'Memproses Frista',
 );
 
 Future<void> Function() showSidikJariProgress(BuildContext context) {
   VoidCallback? closer;
-  sidikJariProgressText.value = 'Memproses Sidik Jari';
+  sidikJariProgressText.value = 'Memproses Frista';
 
   showGeneralDialog(
     context: context,
@@ -1509,8 +1509,6 @@ Future<void> Function() showSidikJariProgress(BuildContext context) {
 }
 
 String lastSidikJariReason = '';
-bool lastSidikJariDialihkanKeFrista = false;
-bool lastFristaBerhasil = false;
 String lastFristaReason = '';
 
 String maskNomorLog(String? nomor) {
@@ -1563,8 +1561,6 @@ Future<bool> openExe(
   bool tampilkanToast = true,
 }) async {
   lastSidikJariReason = '';
-  lastSidikJariDialihkanKeFrista = false;
-  lastFristaBerhasil = false;
   lastFristaReason = '';
 
   void gagal(String alasan, [String? pesan]) {
@@ -1605,6 +1601,26 @@ Future<bool> openExe(
     }
     _logSidikJari("Login otomatis memakai user=${maskUserLog(akun.username)}");
 
+    sidikJariProgressText.value = 'Memproses Frista';
+    _logSidikJari("Memulai verifikasi Frista");
+    final fristaBerhasil = await _verifikasiFrista(
+      username: akun.username,
+      password: akun.password,
+      nomor: nomor,
+    );
+    if (fristaBerhasil) {
+      _logSidikJari(
+        "Frista sukses (Peserta telah terdaftar Hari ini / sudah terdaftar), lanjut SEP",
+      );
+      return true;
+    }
+
+    final alasanFrista = lastFristaReason.isEmpty
+        ? 'Frista tidak berhasil memverifikasi peserta'
+        : lastFristaReason;
+    _logSidikJari("$alasanFrista; lanjut mencoba sidik jari");
+    sidikJariProgressText.value = 'Memproses sidik jari';
+
     for (var percobaan = 1; percobaan <= _maxSidikJariAttempts; percobaan++) {
       Process? process;
       _logSidikJari("Percobaan sidik jari $percobaan/$_maxSidikJariAttempts");
@@ -1617,7 +1633,12 @@ Future<bool> openExe(
         );
       } else {
         if (!File(sidikJariExePath).existsSync()) {
-          gagal("exe tidak ditemukan", "Aplikasi sidik jari tidak ditemukan.");
+          lastSidikJariReason =
+              '$alasanFrista; sidik jari gagal: aplikasi sidik jari tidak ditemukan';
+          _logSidikJari("GAGAL verifikasi Frista dan sidik jari: $lastSidikJariReason");
+          if (tampilkanToast && context.mounted) {
+            TopToast.error(context, lastSidikJariReason);
+          }
           return false;
         }
 
@@ -1734,42 +1755,24 @@ Future<bool> openExe(
       }
     }
 
-    // Frista dinonaktifkan sementara — hanya gunakan sidik jari.
-    // Kode Frista tetap disimpan (tidak dihapus) di bawah ini.
-    _logSidikJari(
-      "Sidik jari gagal $_maxSidikJariAttempts kali, mencoba membuka Frista",
-    );
-    final fristaDibuka = await _bukaFristaFallback(
-      username: akun.username,
-      password: akun.password,
-      nomor: nomor,
-    );
-    if (fristaDibuka) {
-      if (lastFristaBerhasil) {
-        _logSidikJari(
-          "Frista sukses (Peserta telah terdaftar Hari ini / sudah terdaftar), lanjut SEP",
-        );
-        return true;
-      }
-      lastSidikJariDialihkanKeFrista = true;
-      lastSidikJariReason = lastFristaReason.isNotEmpty
-          ? lastFristaReason
-          : "sidik jari gagal $_maxSidikJariAttempts kali, Frista tidak berhasil";
-      _logSidikJari("GAGAL Frista: $lastSidikJariReason");
-      if (tampilkanToast && context.mounted) {
-        TopToast.error(context, "Sidik jari gagal. $lastSidikJariReason");
-      }
-    } else {
-      gagal(lastSidikJariReason, "Sidik jari gagal diproses.");
+    final alasanSidikJari = lastSidikJariReason.isEmpty
+        ? 'sidik jari gagal diproses'
+        : lastSidikJariReason;
+    lastSidikJariReason =
+        '$alasanFrista; sidik jari juga gagal: $alasanSidikJari';
+    _logSidikJari("GAGAL verifikasi Frista dan sidik jari: $lastSidikJariReason");
+    if (tampilkanToast && context.mounted) {
+      TopToast.error(
+        context,
+        "Frista dan sidik jari gagal. $lastSidikJariReason",
+      );
     }
-
-    // _logSidikJari(
-    //   "Sidik jari gagal $_maxSidikJariAttempts kali (Frista dinonaktifkan)",
-    // );
-    // gagal(lastSidikJariReason, "Sidik jari gagal diproses.");
     return false;
   } catch (e) {
-    lastSidikJariReason = 'error tidak terduga: $e';
+    lastSidikJariReason = [
+      if (lastFristaReason.isNotEmpty) lastFristaReason,
+      'error tidak terduga saat verifikasi: $e',
+    ].join('; ');
     _logSidikJari("GAGAL: $lastSidikJariReason");
     return false;
   }
@@ -1817,28 +1820,25 @@ Future<_AkunVclaim> _ambilAkunVclaim() async {
   }
 }
 
-// ignore: unused_element
-Future<bool> _bukaFristaFallback({
+Future<bool> _verifikasiFrista({
   String? username,
   String? password,
   String? nomor,
 }) async {
   sidikJariProgressText.value = 'Memproses Frista';
+  final sep = Platform.pathSeparator;
+  final resultFile = File(
+    '${Directory.systemTemp.path}${sep}frista_result_${DateTime.now().millisecondsSinceEpoch}.txt',
+  );
   try {
     if (!File(fristaExePath).existsSync()) {
-      _logSidikJari("Frista.exe tidak ditemukan: $fristaExePath");
+      lastFristaReason = 'Frista.exe tidak ditemukan';
+      _logSidikJari("$lastFristaReason: $fristaExePath");
       return false;
     }
 
     final appDir = Directory.current.path;
-    final sep = Platform.pathSeparator;
-
-    final resultFile = File(
-      '${Directory.systemTemp.path}${sep}frista_result_${DateTime.now().millisecondsSinceEpoch}.txt',
-    );
-    try {
-      if (resultFile.existsSync()) resultFile.deleteSync();
-    } catch (_) {}
+    if (resultFile.existsSync()) resultFile.deleteSync();
 
     final scriptCandidates = <String>[
       '$appDir${sep}python_scripts${sep}frista_automation.py',
@@ -1851,6 +1851,11 @@ Future<bool> _bukaFristaFallback({
         break;
       }
     }
+    if (scriptPath == null) {
+      lastFristaReason = 'Script otomasi Frista tidak ditemukan';
+      _logSidikJari("$lastFristaReason, lanjut ke sidik jari");
+      return false;
+    }
 
     final pythonCandidates = <String>[
       '$appDir${sep}data${sep}python${sep}python.exe',
@@ -1860,9 +1865,8 @@ Future<bool> _bukaFristaFallback({
       'py',
     ];
 
-    if (scriptPath != null) {
-      bool fristaTriggered = false;
-      for (final py in pythonCandidates) {
+    var fristaTriggered = false;
+    for (final py in pythonCandidates) {
         final pyOk = py == 'python' || py == 'py' || File(py).existsSync();
         if (!pyOk) continue;
         try {
@@ -1895,8 +1899,8 @@ Future<bool> _bukaFristaFallback({
         } catch (e) {
           _logSidikJari("Gagal jalankan otomasi Frista ($py): $e");
         }
-      }
-      if (fristaTriggered) {
+    }
+    if (fristaTriggered) {
         Future<void>.delayed(const Duration(milliseconds: 800), () async {
           try {
             final r = await Process.run('tasklist', [
@@ -1919,52 +1923,43 @@ Future<bool> _bukaFristaFallback({
 
         final deadline = DateTime.now().add(const Duration(seconds: 200));
         while (DateTime.now().isBefore(deadline)) {
-          try {
-            if (resultFile.existsSync()) {
-              final content = resultFile.readAsStringSync().trim();
-              if (content == 'SUCCESS') {
-                lastFristaBerhasil = true;
-                _logSidikJari(
-                  "Frista: Peserta telah terdaftar hari ini / sudah terdaftar (sukses)",
-                );
-                return true;
-              }
-              if (content == 'FAILED') {
-                lastFristaBerhasil = false;
-                lastFristaReason =
-                    'Frista gagal: teks validasi tidak cocok '
-                    '(harus "Peserta telah terdaftar hari ini" / "Peserta sudah terdaftar")';
-                _logSidikJari(lastFristaReason);
-                return true;
-              }
+          if (resultFile.existsSync()) {
+            final content = resultFile.readAsStringSync().trim();
+            if (content == 'SUCCESS') {
+              lastFristaReason = '';
+              _logSidikJari(
+                "Frista: Peserta telah terdaftar hari ini / sudah terdaftar (sukses)",
+              );
+              return true;
             }
-          } catch (_) {}
+            if (content == 'FAILED') {
+              lastFristaReason =
+                  'Frista gagal: teks validasi tidak cocok '
+                  '(harus "Peserta telah terdaftar hari ini" / "Peserta sudah terdaftar")';
+              _logSidikJari(lastFristaReason);
+              return false;
+            }
+          }
           await Future<void>.delayed(const Duration(milliseconds: 500));
         }
-        lastFristaBerhasil = false;
         lastFristaReason =
             'Frista gagal: teks sukses tidak ditemukan sebelum batas waktu';
         _logSidikJari("Frista: $lastFristaReason");
-        return true;
-      }
-      _logSidikJari(
-        "Otomasi Frista gagal dijalankan, fallback buka exe langsung",
-      );
+        return false;
     }
-
-    await Process.start(
-      fristaExePath,
-      [],
-      runInShell: false,
-      mode: ProcessStartMode.normal,
-    );
-    _logSidikJari(
-      "Frista.exe dibuka sebagai fallback (tanpa auto-login script)",
-    );
-    return true;
-  } catch (e) {
-    _logSidikJari("Gagal membuka Frista: $e");
+    lastFristaReason = 'Gagal menjalankan otomasi Frista';
+    _logSidikJari("$lastFristaReason, lanjut ke sidik jari");
     return false;
+  } catch (e) {
+    lastFristaReason = 'Gagal menjalankan Frista: $e';
+    _logSidikJari(lastFristaReason);
+    return false;
+  } finally {
+    try {
+      if (resultFile.existsSync()) resultFile.deleteSync();
+    } catch (e) {
+      _logSidikJari("Gagal menghapus file hasil Frista: $e");
+    }
   }
 }
 

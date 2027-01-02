@@ -481,7 +481,7 @@ class _CekinBpjsDataPageState extends State<CekinBpjsDataPage> {
       return '${base}Rujukan BPJS belum tersedia, sehingga "Lanjut ke Poli" tidak dapat diproses otomatis. Silakan pilih "Ke Loket" untuk penanganan lebih lanjut.';
     }
     if (siap && !isUmurKurangDari16) {
-      return '${base}Pilih "Lanjut ke Poli" untuk verifikasi sidik jari/Frista dan pembuatan SEP. Siapkan jari Anda pada alat pembaca sidik jari dan kamera untuk Frista.';
+      return '${base}Pilih "Lanjut ke Poli" untuk verifikasi Frista terlebih dahulu. Jika Frista gagal, siapkan jari pada alat pembaca sidik jari.';
     }
     if (siap && isUmurKurangDari16) {
       return '${base}Karena usia pasien di bawah 16 tahun, sidik jari dapat dilewati. Pilih "Lanjut ke Poli" untuk melanjutkan, atau "Ke Loket" jika perlu bantuan petugas.';
@@ -580,7 +580,7 @@ class _CekinBpjsDataPageState extends State<CekinBpjsDataPage> {
         !data.bpjsAktif
             ? 'Peserta BPJS tidak aktif sehingga SEP tidak dapat dibuat.'
             : 'Peserta belum memiliki rujukan BPJS sehingga SEP hanya dapat '
-                  'diterbitkan melalui poli IGD. Hubungi petugas loket.',
+                  'diterbitkan melalui poli IGD. Hubungi petugas 5loket.',
       );
       return;
     }
@@ -627,7 +627,7 @@ class _CekinBpjsDataPageState extends State<CekinBpjsDataPage> {
       return;
     }
 
-    // BPJS: klik poli -> langsung tampil sidik jari.
+    // Verifikasi Frista lebih dahulu; sidik jari menjadi fallback jika gagal.
     final tutupDialog = showSidikJariProgress(context);
     var sukses = false;
     try {
@@ -642,23 +642,10 @@ class _CekinBpjsDataPageState extends State<CekinBpjsDataPage> {
     if (!mounted) return;
 
     AppLog.instance.write(
-      'Sidik jari selesai | sukses=$sukses | dialihkanFrista=$lastSidikJariDialihkanKeFrista | reason=$lastSidikJariReason',
+      'Verifikasi Frista/sidik jari selesai | sukses=$sukses | reason=$lastSidikJariReason',
     );
 
-    if (lastSidikJariDialihkanKeFrista) {
-      sedangProses = false;
-      tutupDialog();
-      // Frista sudah dijalankan; bila tidak ada teks sukses, ini kegagalan.
-      TopToast.error(
-        context,
-        lastSidikJariReason.isEmpty
-            ? 'Sidik jari gagal. Frista tidak berhasil.'
-            : lastSidikJariReason,
-      );
-      return;
-    }
-
-    // Lanjut ke SEP hanya setelah After/Frista mengonfirmasi peserta terdaftar.
+    // Lanjut ke SEP hanya setelah Frista atau sidik jari mengonfirmasi peserta.
     if (sukses != true) {
       sedangProses = false;
       debugPrint('Alasan gagal: $lastSidikJariReason');
@@ -666,8 +653,8 @@ class _CekinBpjsDataPageState extends State<CekinBpjsDataPage> {
       TopToast.error(
         context,
         lastSidikJariReason.isEmpty
-            ? 'Sidik jari gagal diproses. Silakan coba lagi.'
-            : 'Sidik jari gagal: $lastSidikJariReason',
+            ? 'Verifikasi gagal diproses. Silakan coba lagi.'
+            : 'Verifikasi gagal: $lastSidikJariReason',
       );
       return;
     }
