@@ -656,23 +656,25 @@ def main():
     username, password = get_account_from_db()
     print(f"User: {username}, Password: {'*' * len(password)}")
 
-    for attempt in range(1, MAX_AFTER_ATTEMPTS + 1):
-        print(f">>> Percobaan sidik jari {attempt}/{MAX_AFTER_ATTEMPTS}")
-        if run_after(username, password):
-            print("[OK] Sidik jari berhasil diproses")
-            return 0
-
-        print(f"[!] Sidik jari gagal pada percobaan {attempt}")
-        if is_process_running(AFTER_PROCESS_NAME):
-            kill_process(AFTER_PROCESS_NAME)
-        if attempt < MAX_AFTER_ATTEMPTS:
-            time.sleep(0.3)
-
-    print("Sidik jari gagal, membuka Frista")
+    # Sidik jari dinonaktifkan sementara — hanya Frista yang digunakan.
+    # Kode sidik jari tetap disimpan (tidak dihapus) di bawah ini.
+    # for attempt in range(1, MAX_AFTER_ATTEMPTS + 1):
+    #     print(f">>> Percobaan sidik jari {attempt}/{MAX_AFTER_ATTEMPTS}")
+    #     if run_after(username, password):
+    #         print("[OK] Sidik jari berhasil diproses")
+    #         return 0
+    #
+    #     print(f"[!] Sidik jari gagal pada percobaan {attempt}")
+    #     if is_process_running(AFTER_PROCESS_NAME):
+    #         kill_process(AFTER_PROCESS_NAME)
+    #     if attempt < MAX_AFTER_ATTEMPTS:
+    #         time.sleep(0.3)
+    #
+    # print("Sidik jari gagal, membuka Frista")
     if start_frista_and_login(username, password):
         return 2
 
-    print("Gagal membuka Frista setelah sidik jari gagal")
+    print("Gagal membuka Frista")
     return 1
 
 
@@ -699,8 +701,8 @@ if __name__ == "__main__":
         else:
             i += 1
 
-    # Frista dinonaktifkan sementara — hanya gunakan sidik jari.
-    # Kode Frista tetap disimpan (tidak dihapus) di bawah ini.
+    # Sidik jari dinonaktifkan sementara — hanya gunakan Frista.
+    # Kode sidik jari tetap disimpan (tidak dihapus) di bawah ini.
     if any(a in ("--frista", "--frista-only", "frista") for a in args):
         if cli_user and cli_pass:
             username, password = cli_user, cli_pass

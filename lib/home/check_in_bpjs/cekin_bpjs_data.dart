@@ -627,7 +627,7 @@ class _CekinBpjsDataPageState extends State<CekinBpjsDataPage> {
       return;
     }
 
-    // Verifikasi Frista lebih dahulu; sidik jari menjadi fallback jika gagal.
+    // Verifikasi Frista (sidik jari dinonaktifkan).
     final tutupDialog = showSidikJariProgress(context);
     var sukses = false;
     try {
@@ -645,7 +645,7 @@ class _CekinBpjsDataPageState extends State<CekinBpjsDataPage> {
       'Verifikasi Frista/sidik jari selesai | sukses=$sukses | reason=$lastSidikJariReason',
     );
 
-    // Lanjut ke SEP hanya setelah Frista atau sidik jari mengonfirmasi peserta.
+    // Lanjut ke SEP hanya setelah Frista mengonfirmasi peserta.
     if (sukses != true) {
       sedangProses = false;
       debugPrint('Alasan gagal: $lastSidikJariReason');

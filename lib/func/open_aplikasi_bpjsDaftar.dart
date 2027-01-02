@@ -1615,6 +1615,8 @@ Future<bool> openExe(
       return true;
     }
 
+    /* Sidik jari dinonaktifkan sementara — hanya Frista yang digunakan.
+       Kode sidik jari tetap disimpan (tidak dihapus) di bawah ini.
     final alasanFrista = lastFristaReason.isEmpty
         ? 'Frista tidak berhasil memverifikasi peserta'
         : lastFristaReason;
@@ -1766,6 +1768,15 @@ Future<bool> openExe(
         context,
         "Frista dan sidik jari gagal. $lastSidikJariReason",
       );
+    }
+    return false;
+    */
+    lastSidikJariReason = lastFristaReason.isEmpty
+        ? 'Frista tidak berhasil memverifikasi peserta (sidik jari dinonaktifkan)'
+        : lastFristaReason;
+    _logSidikJari("GAGAL verifikasi Frista (sidik jari dinonaktifkan): $lastSidikJariReason");
+    if (tampilkanToast && context.mounted) {
+      TopToast.error(context, lastSidikJariReason);
     }
     return false;
   } catch (e) {
